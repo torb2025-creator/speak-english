@@ -1031,8 +1031,14 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     // permission answer and a named error, instead of a recogniser that dies quietly.
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach((t) => t.stop());
+        const ask = navigator.mediaDevices.getUserMedia({ audio: true });
+        const slow = new Promise((resolve) => setTimeout(() => resolve('slow'), 12000));
+        const got = await Promise.race([ask, slow]);
+        if (got === 'slow') {
+          freeStatus('المتصفح مستني إذن الميكروفون ومردش. لو مفيش رسالة ظاهرة على الشاشة، افتحي إعدادات الموقع في المتصفح واسمحي للميكروفون، وبعدين دوسي تاني.', true);
+          return;
+        }
+        got.getTracks().forEach((t) => t.stop());
       }
     } catch (e) {
       freeStatus('الميكروفون مش مسموح للموقع (' + ((e && e.name) || 'خطأ') + '). افتحي إعدادات المتصفح، اسمحي للميكروفون للموقع ده، وبعدين دوسي تاني.', true);
