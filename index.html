@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6C3FB5">
+<title>اتكلم إنجليزي</title>
+<style>
+:root{--ink:#251f21;--ink2:#585254;--ink4:#a9a5a6;--hair:#eae9ea;--purple:#6C3FB5;--green:#2f7d63;--red:#c62a36;--soft:#f6f3f2}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink);font-family:"Noto Naskh Arabic","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:17px;-webkit-text-size-adjust:100%}
+.wrap{max-width:640px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+.icon{width:46px;height:46px;flex:0 0 46px;border-radius:12px;display:block}
+h1{font-size:22px;line-height:1.3;margin:0}
+.tabs{display:flex;gap:26px;border-bottom:1px solid var(--hair);margin-bottom:18px}
+.tab{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0;min-height:46px;font:inherit;font-size:16px;color:var(--ink2);cursor:pointer}
+.tab[aria-selected="true"]{color:var(--ink);font-weight:700;border-bottom-color:var(--purple)}
+.hidden{display:none !important}
+label{display:block;font-size:14px;color:var(--ink2);margin-bottom:6px}
+input[type=text]{width:100%;height:48px;padding:0 14px;border:1px solid var(--hair);border-radius:10px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}
+input[type=text]:focus{outline:2px solid var(--purple);outline-offset:1px}
+.field{margin-bottom:12px}
+button{font:inherit;cursor:pointer}
+.primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 22px;border:0;border-radius:12px;background:var(--purple);color:#fff;font-weight:700;font-size:17px}
+.primary:disabled{background:var(--ink4);cursor:default}
+.ghost{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;border:1px solid var(--hair);border-radius:12px;background:#fff;color:var(--ink);font-size:16px}
+.ghost:disabled{color:var(--ink4);cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.ar-prompt{font-size:30px;line-height:1.5;font-weight:700;margin:6px 0 4px}
+.card{border:1px solid var(--hair);border-radius:16px;padding:18px;margin:14px 0}
+.en-target{font-size:26px;line-height:1.45;direction:ltr;text-align:left;font-weight:700}
+.heard{font-size:18px;line-height:1.6;direction:ltr;text-align:left;color:var(--ink2);min-height:26px}
+.score{font-size:22px;font-weight:700;margin:6px 0}
+.bar{height:8px;background:var(--hair);border-radius:99px;overflow:hidden;margin:10px 0 4px}
+.bar span{display:block;height:100%;width:0;background:var(--purple);transition:width .3s}
+.chip{display:inline-block;margin:4px 6px 0 0;padding:5px 10px;border-radius:999px;font-size:15px;line-height:1.5}
+.chip.miss{background:#fdecee;color:var(--red);font-weight:700}
+.chip.ok{background:#e9f4ef;color:var(--green)}
+.chip.extra{background:var(--soft);color:var(--ink2)}
+.fine{color:var(--ink2);font-size:14px;line-height:1.8;margin:10px 0 0}
+.note{border:1px solid var(--hair);background:var(--soft);border-radius:12px;padding:14px;font-size:14px;line-height:1.8;margin:14px 0}
+.note b{display:block;margin-bottom:4px}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--hair)}
+ul.list li:first-child{border-top:0}
+.w-ar{font-weight:700;font-size:17px;line-height:1.5}
+.w-en{direction:ltr;text-align:left;color:var(--ink2);font-size:16px;line-height:1.5}
+.del{margin-inline-start:auto;flex:0 0 auto;background:none;border:1px solid var(--hair);border-radius:10px;min-width:44px;min-height:44px;color:var(--ink2);font-size:18px}
+.status{font-size:15px;color:var(--ink2);margin:10px 0 0;min-height:22px}
+.err{color:var(--red)}
+footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-top:1px solid var(--hair);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg class="icon" viewBox="0 0 48 48" aria-hidden="true">
+      <rect width="48" height="48" rx="12" fill="#6C3FB5"/>
+      <rect x="19" y="10" width="10" height="17" rx="5" fill="#fff"/>
+      <path d="M15 24a9 9 0 0 0 18 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M24 33v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <h1>اتكلم إنجليزي</h1>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tabDrill" aria-selected="true">تمرين</button>
+    <button class="tab" role="tab" id="tabWords" aria-selected="false">كلماتي</button>
+  </div>
+
+  <section id="drill">
+    <div id="empty" class="note hidden">
+      <b>لسه مفيش جمل</b>
+      روح على «كلماتي» وضيف أول جملة: العربي اللي بتفكري بيه، والإنجليزي اللي عايزة تقوليه.
+    </div>
+
+    <div id="drillBox" class="hidden">
+      <div class="fine">الجملة بالعربي</div>
+      <div class="ar-prompt" id="promptAr"></div>
+      <p class="fine">قوليها بصوت عالي بالإنجليزي، وبعدين دوسي «ابدأي الكلام».</p>
+
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="recBtn">🎤 ابدأي الكلام</button>
+        <button class="ghost" id="revealBtn">شوفي الجملة</button>
+      </div>
+      <p class="status" id="recStatus"></p>
+      <p class="fine"><a href="#" id="typeToggle" style="color:var(--ink2)">لو التعرف على الكلام مش شغال، اكتبي اللي قلتي هنا</a></p>
+      <div class="row hidden" id="typeRow" style="margin-bottom:8px">
+        <input id="typedHeard" type="text" dir="ltr" placeholder="I study English every day">
+        <button class="ghost" id="typedGo">قيّمي</button>
+      </div>
+
+      <div class="card hidden" id="resultCard">
+        <div class="fine">الجملة الصح</div>
+        <div class="en-target" id="targetEn"></div>
+        <div class="fine" style="margin-top:14px">اللي اتسمع منك</div>
+        <div class="heard" id="heardText"></div>
+        <div class="score" id="scoreText"></div>
+        <div class="bar"><span id="scoreBar"></span></div>
+        <div id="missedBox"></div>
+        <div id="extraBox"></div>
+        <p class="fine" id="judgeNote"></p>
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <button class="ghost" id="nextBtn">الجملة اللي بعدها</button>
+      </div>
+
+      <div class="note">
+        <b>الحقيقة عن التقييم</b>
+        التطبيق بيسمع الكلام ببرنامج التعرف على الكلام اللي في تليفونك، وبيقارن الكلمات بالجملة الصح: بيقولك أنهي كلمة ناقصة وأنهي كلمة غلط، ويدي درجة على الكلمات. مش بيقدر يحكم على اللكنة ولا على نطق الحروف، وممكن يغلط لو الكلام سريع أو في صوت في المكان.
+      </div>
+    </div>
+  </section>
+
+  <section id="words" class="hidden">
+    <div class="card">
+      <div class="field">
+        <label for="inAr">الجملة بالعربي</label>
+        <input id="inAr" type="text" dir="auto" placeholder="مثال: أنا بتعلم إنجليزي كل يوم">
+      </div>
+      <div class="field">
+        <label for="inEn">الجملة بالإنجليزي</label>
+        <input id="inEn" type="text" dir="ltr" placeholder="I study English every day">
+      </div>
+      <div class="row">
+        <button class="primary" id="addBtn">ضيفي الجملة</button>
+      </div>
+      <p class="status" id="addStatus"></p>
+    </div>
+
+    <h2 style="font-size:17px;margin:22px 0 8px">الجمل المحفوظة <span class="fine" id="countLabel"></span></h2>
+    <ul class="list" id="wordList"></ul>
+    <p class="fine" id="emptyWords">لسه مفيش جمل محفوظة.</p>
+  </section>
+
+  <footer>
+    كل حاجة بتتخزن على تليفونك بس، ومفيش حساب ولا سيرفر. التعرف على الكلام بيستخدم خدمة التليفون نفسه، فمحتاج نت شغال وقت التسجيل.
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const KEY = 'speak-en.words.v1';
+  const SEED = [
+    { ar: 'أنا بتعلم إنجليزي كل يوم', en: 'I study English every day' },
+    { ar: 'أنا مش فاضية النهاردة', en: 'I am not free today' },
+    { ar: 'ممكن تقولي تاني؟', en: 'Can you say that again?' },
+    { ar: 'أنا بحب أشوف أفلام إنجليزي', en: 'I like watching English movies' },
+    { ar: 'أنا زهقت من كتر الكلام', en: 'I am tired of all this talking' }
+  ];
+
+  let words = [];
+  let index = 0;
+  let lastResult = null;
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.filter((w) => w && w.ar && w.en);
+      }
+    } catch (e) { /* storage blocked */ }
+    return null;
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(words)); return true; } catch (e) { return false; }
+  }
+
+  words = load() || SEED.map((w, i) => ({ id: 'w' + i, ar: w.ar, en: w.en }));
+  if (!localStorage.getItem(KEY)) save();
+
+  // ---------- comparison ----------
+  const CONTRACTIONS = [
+    [/\bcan't\b/g, 'can not'], [/\bcannot\b/g, 'can not'], [/\bwon't\b/g, 'will not'],
+    [/\bdon't\b/g, 'do not'], [/\bdoesn't\b/g, 'does not'], [/\bdidn't\b/g, 'did not'],
+    [/\bisn't\b/g, 'is not'], [/\baren't\b/g, 'are not'], [/\bwasn't\b/g, 'was not'],
+    [/\bweren't\b/g, 'were not'], [/\bhaven't\b/g, 'have not'], [/\bhasn't\b/g, 'has not'],
+    [/\bi'm\b/g, 'i am'], [/\byou're\b/g, 'you are'], [/\bwe're\b/g, 'we are'],
+    [/\bthey're\b/g, 'they are'], [/\bit's\b/g, 'it is'], [/\bthat's\b/g, 'that is'],
+    [/\bi've\b/g, 'i have'], [/\bi'll\b/g, 'i will'], [/\bi'd\b/g, 'i would'],
+    [/\blet's\b/g, 'let us'], [/\bgonna\b/g, 'going to'], [/\bwanna\b/g, 'want to'],
+    [/\bgotta\b/g, 'got to'], [/\bkinda\b/g, 'kind of'], [/\boutta\b/g, 'out of']
+  ];
+
+  function normalize(text) {
+    let s = ' ' + String(text || '').toLowerCase() + ' ';
+    s = s.replace(/[’`]/g, "'");
+    CONTRACTIONS.forEach(([re, rep]) => { s = s.replace(re, rep); });
+    s = s.replace(/[^a-z0-9' ]+/g, ' ').replace(/'/g, '').replace(/\s+/g, ' ').trim();
+    return s;
+  }
+  function tokens(text) {
+    const n = normalize(text);
+    return n ? n.split(' ') : [];
+  }
+  function similar(a, b) {
+    if (a === b) return 1;
+    const m = a.length, n = b.length;
+    if (!m || !n) return 0;
+    if (Math.abs(m - n) > 3) return 0;
+    const prev = new Array(n + 1);
+    for (let j = 0; j <= n; j++) prev[j] = j;
+    for (let i = 1; i <= m; i++) {
+      let cur = [i];
+      for (let j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      for (let j = 0; j <= n; j++) prev[j] = cur[j];
+    }
+    return 1 - prev[n] / Math.max(m, n);
+  }
+
+  // Word-level alignment: which target words were said, which were missed, which
+  // extra words came out. Tolerant of one-letter slips and small mishearings.
+  function compare(target, heard) {
+    const T = tokens(target);
+    const H = tokens(heard);
+    const used = new Array(H.length).fill(false);
+    const items = [];
+    let matched = 0;
+    for (let i = 0; i < T.length; i++) {
+      let best = -1, bestScore = 0;
+      for (let j = 0; j < H.length; j++) {
+        if (used[j]) continue;
+        const s = similar(T[i], H[j]);
+        if (s > bestScore) { bestScore = s; best = j; }
+      }
+      if (best >= 0 && bestScore >= 0.8) {
+        used[best] = true;
+        matched++;
+        items.push({ word: T[i], said: H[best], ok: true, exact: bestScore === 1 });
+      } else {
+        items.push({ word: T[i], said: null, ok: false, exact: false });
+      }
+    }
+    const extra = H.filter((w, j) => !used[j]);
+    return {
+      items,
+      extra,
+      matched,
+      total: T.length,
+      score: T.length ? Math.round((matched / T.length) * 100) : 0
+    };
+  }
+
+  // ---------- words ----------
+  function renderWords() {
+    const list = $('wordList');
+    list.innerHTML = '';
+    words.forEach((w) => {
+      const li = document.createElement('li');
+      const box = document.createElement('div');
+      const ar = document.createElement('div');
+      ar.className = 'w-ar';
+      ar.textContent = w.ar;
+      const en = document.createElement('div');
+      en.className = 'w-en';
+      en.textContent = w.en;
+      box.append(ar, en);
+      const del = document.createElement('button');
+      del.className = 'del';
+      del.type = 'button';
+      del.setAttribute('aria-label', 'امسحي ' + w.ar);
+      del.textContent = '✕';
+      del.addEventListener('click', () => {
+        words = words.filter((x) => x.id !== w.id);
+        save();
+        renderWords();
+        renderDrill();
+      });
+      li.append(box, del);
+      list.append(li);
+    });
+    $('countLabel').textContent = words.length ? '(' + words.length + ')' : '';
+    $('emptyWords').classList.toggle('hidden', words.length > 0);
+  }
+
+  function addWord() {
+    const ar = $('inAr').value.trim();
+    const en = $('inEn').value.trim();
+    if (!ar || !en) {
+      $('addStatus').textContent = 'اكتبي الجملة بالعربي والإنجليزي.';
+      $('addStatus').className = 'status err';
+      return;
+    }
+    words.push({ id: 'w' + Date.now(), ar, en });
+    const ok = save();
+    $('inAr').value = '';
+    $('inEn').value = '';
+    $('addStatus').textContent = ok ? 'اتحفظت على تليفونك.' : 'مش قادرة أحفظ على التليفون، جرّبي تفتحي الصفحة في Chrome.';
+    $('addStatus').className = ok ? 'status' : 'status err';
+    renderWords();
+    renderDrill();
+  }
+
+  // ---------- drill ----------
+  function renderDrill() {
+    const has = words.length > 0;
+    $('empty').classList.toggle('hidden', has);
+    $('drillBox').classList.toggle('hidden', !has);
+    if (!has) return;
+    if (index >= words.length) index = 0;
+    const w = words[index];
+    $('promptAr').textContent = w.ar;
+    $('resultCard').classList.add('hidden');
+    $('recStatus').textContent = '';
+    $('recStatus').className = 'status';
+    lastResult = null;
+  }
+
+  function revealWord() {
+    const w = words[index];
+    $('targetEn').textContent = w.en;
+    $('resultCard').classList.remove('hidden');
+    if (!lastResult) {
+      $('heardText').textContent = '—';
+      $('scoreText').textContent = '';
+      $('scoreBar').style.width = '0%';
+      $('missedBox').innerHTML = '';
+      $('extraBox').innerHTML = '';
+      $('judgeNote').textContent = 'لسه ما سمعتش منك. دوسي «ابدأي الكلام» الأول لو عايزة الدرجة.';
+    }
+  }
+
+  function showResult(res, heard) {
+    const w = words[index];
+    $('targetEn').textContent = w.en;
+    $('heardText').textContent = heard || '—';
+    $('resultCard').classList.remove('hidden');
+    $('scoreText').textContent = res.matched + ' من ' + res.total + ' كلمة صح (' + res.score + '٪)';
+    $('scoreBar').style.width = res.score + '%';
+    const missed = res.items.filter((i) => !i.ok).map((i) => i.word);
+    const missedBox = $('missedBox');
+    missedBox.innerHTML = '';
+    if (missed.length) {
+      const t = document.createElement('div');
+      t.className = 'fine';
+      t.textContent = 'كلمات ناقصة أو غلط:';
+      missedBox.append(t);
+      missed.forEach((m) => {
+        const c = document.createElement('span');
+        c.className = 'chip miss';
+        c.textContent = m;
+        missedBox.append(c);
+      });
+    }
+    const extraBox = $('extraBox');
+    extraBox.innerHTML = '';
+    if (res.extra.length) {
+      const t = document.createElement('div');
+      t.className = 'fine';
+      t.style.marginTop = '10px';
+      t.textContent = 'كلمات زيادة اتقالت:';
+      extraBox.append(t);
+      res.extra.forEach((m) => {
+        const c = document.createElement('span');
+        c.className = 'chip extra';
+        c.textContent = m;
+        extraBox.append(c);
+      });
+    }
+    $('judgeNote').textContent = res.score === 100
+      ? 'كل الكلمات اتقالت صح.'
+      : 'ركزي على الكلمات الحمرا. التطبيق بيقارن الكلمات، مش بيحكم على اللكنة.';
+  }
+
+  // ---------- speech ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognizing = false;
+
+  function startRecognition() {
+    const w = words[index];
+    if (!SR) {
+      $('recStatus').textContent = 'التليفون مش بيدعم التعرف على الكلام في المتصفح ده. جرّبي تفتحي الصفحة في Chrome.';
+      $('recStatus').className = 'status err';
+      revealWord();
+      return;
+    }
+    if (recognizing) return;
+    const rec = new SR();
+    rec.lang = 'en-US';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    let finalText = '';
+    recognizing = true;
+    $('recBtn').disabled = true;
+    $('recStatus').className = 'status';
+    $('recStatus').textContent = 'بسمعك… اتكلمي عادي.';
+    $('heardText').textContent = '';
+    $('resultCard').classList.add('hidden');
+
+    rec.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const r = event.results[i];
+        if (r.isFinal) finalText += ' ' + r[0].transcript;
+        else interim += ' ' + r[0].transcript;
+      }
+      $('heardText').textContent = (finalText + ' ' + interim).trim();
+    };
+    rec.onerror = (event) => {
+      const map = {
+        'not-allowed': 'محتاجة تسمحي للمتصفح يستخدم الميكروفون.',
+        'service-not-allowed': 'خدمة التعرف على الكلام مش متاحة.',
+        'network': 'التعرف على الكلام محتاج نت شغال.',
+        'no-speech': 'مسمعتش حاجة، جرّبي تاني وأنا قريبة من الميكروفون.',
+        'audio-capture': 'مش لاقية ميكروفون.'
+      };
+      $('recStatus').textContent = map[event.error] || ('حصلت مشكلة: ' + event.error);
+      $('recStatus').className = 'status err';
+    };
+    rec.onend = () => {
+      recognizing = false;
+      $('recBtn').disabled = false;
+      $('recBtn').textContent = '🎤 ابدأي الكلام';
+      const heard = finalText.trim();
+      if (!heard) {
+        if (!$('recStatus').textContent) $('recStatus').textContent = 'مسمعتش كلام. جرّبي تاني.';
+        return;
+      }
+      $('recStatus').textContent = 'خلصت.';
+      const res = compare(w.en, heard);
+      lastResult = res;
+      showResult(res, heard);
+    };
+    try {
+      rec.start();
+      $('recBtn').textContent = '🎤 بسمعك…';
+    } catch (e) {
+      recognizing = false;
+      $('recBtn').disabled = false;
+      $('recBtn').textContent = '🎤 ابدأي الكلام';
+      $('recStatus').textContent = 'مش قادرة أبدأ التسجيل، جرّبي تاني.';
+      $('recStatus').className = 'status err';
+    }
+  }
+
+  // Test hook: lets the page be exercised without a microphone.
+  window.__practice = {
+    compare,
+    setHeard(text) {
+      const w = words[index];
+      const res = compare(w.en, text);
+      lastResult = res;
+      showResult(res, text);
+      return res;
+    },
+    get words() { return words.slice(); },
+    get index() { return index; }
+  };
+
+  $('typeToggle').addEventListener('click', (e) => {
+    e.preventDefault();
+    $('typeRow').classList.toggle('hidden');
+  });
+  $('typedGo').addEventListener('click', () => {
+    const text = $('typedHeard').value.trim();
+    if (!text) return;
+    const w = words[index];
+    const res = compare(w.en, text);
+    lastResult = res;
+    showResult(res, text);
+  });
+  $('recBtn').addEventListener('click', startRecognition);
+  $('revealBtn').addEventListener('click', revealWord);
+  $('nextBtn').addEventListener('click', () => {
+    index = (index + 1) % words.length;
+    renderDrill();
+  });
+  $('addBtn').addEventListener('click', addWord);
+  $('inEn').addEventListener('keydown', (e) => { if (e.key === 'Enter') addWord(); });
+
+  function setTab(name) {
+    const drill = name === 'drill';
+    $('tabDrill').setAttribute('aria-selected', String(drill));
+    $('tabWords').setAttribute('aria-selected', String(!drill));
+    $('drill').classList.toggle('hidden', !drill);
+    $('words').classList.toggle('hidden', drill);
+  }
+  $('tabDrill').addEventListener('click', () => setTab('drill'));
+  $('tabWords').addEventListener('click', () => setTab('words'));
+
+  renderWords();
+  renderDrill();
+})();
+</script>
+</body>
+</html>
