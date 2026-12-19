@@ -49,6 +49,11 @@ button{font:inherit;cursor:pointer}
 .w-tag{font-size:12px;color:var(--ink2);margin-top:6px}
 .w-tag.needs{color:var(--red);font-weight:700}
 .fine.needs{color:var(--red)}
+.recbar{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:10px 14px;border-radius:12px;background:#f3eefb;color:var(--purple);font-size:15px;font-weight:700}
+.recbar .dot{width:10px;height:10px;border-radius:50%;background:var(--purple);animation:pulse 1.2s infinite}
+.recbar.paused{background:var(--soft);color:var(--ink2)}
+.recbar.paused .dot{background:var(--ink2);animation:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
 ul.list{list-style:none;margin:0;padding:0}
 ul.list li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--hair)}
 ul.list li:first-child{border-top:0}
@@ -98,10 +103,12 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <div class="fine">الجملة بالعربي</div>
       <div class="ar-prompt" id="promptAr"></div>
       <div class="fine" id="lastTime"></div>
-      <p class="fine">قوليها بصوت عالي بالإنجليزي، وبعدين دوسي «ابدأي الكلام».</p>
+      <p class="fine">دوسي «ابدأي الكلام» وقولي الجملة بصوت عالي. لو حبيتي توقفي شوية، دوسي «وقفي مؤقتًا» وبعدين «كمّلي» — كل اللي قلته بيتحفظ. لما تخلصي خالص دوسي «خلصت — قيّمي».</p>
 
+      <div class="recbar hidden" id="recBar"><span class="dot"></span><span id="recBarText"></span></div>
       <div class="row" style="margin-top:12px">
         <button class="primary" id="recBtn">🎤 ابدأي الكلام</button>
+        <button class="primary" id="finishBtn" disabled style="background:var(--green)">خلصت — قيّمي</button>
         <button class="ghost" id="revealBtn">شوفي الجملة</button>
       </div>
       <p class="status" id="recStatus"></p>
@@ -409,6 +416,12 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     $('lastTime').className = 'fine' + (st && st.last < 100 ? ' needs' : '');
     $('progressLabel').textContent = (qi + 1) + ' من ' + queue.length;
     lastResult = null;
+    attemptText = '';
+    interimText = '';
+    recState = 'idle';
+    if (rec) { try { rec.abort(); } catch (e) {} }
+    $('heardText').textContent = '';
+    paintRec();
   }
 
   function revealWord() {
@@ -421,7 +434,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       $('scoreBar').style.width = '0%';
       $('missedBox').innerHTML = '';
       $('extraBox').innerHTML = '';
-      $('judgeNote').textContent = 'لسه ما سمعتش منك. دوسي «ابدأي الكلام» الأول لو عايزة الدرجة.';
+      $('judgeNote').textContent = 'لسه ما سمعتش منك. دوسي «ابدأي الكلام»، ولما تخلصي دوسي «خلصت — قيّمي» لو عايزة الدرجة.';
     }
   }
 
@@ -474,10 +487,119 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   }
 
   // ---------- speech ----------
+  // One attempt can span several recognition sessions: pausing stops the phone's
+  // recogniser, resuming starts it again, and everything said is kept as one text.
+  // Nothing is scored until she taps «خلصت».
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let recognizing = false;
+  let rec = null;
+  let recState = 'idle';           // idle | listening | paused
+  let attemptText = '';            // everything final so far, across pauses
+  let interimText = '';
+  let finishing = false;
 
-  function startRecognition() {
+  function paintRec() {
+    const bar = $('recBar');
+    const btn = $('recBtn');
+    const fin = $('finishBtn');
+    const has = attemptText.trim().length > 0;
+    fin.disabled = !has;
+    bar.classList.toggle('hidden', recState === 'idle');
+    bar.classList.toggle('paused', recState === 'paused');
+    if (recState === 'listening') {
+      $('recBarText').textContent = 'بسمعك… سيبها شغالة واتكلمي عادي';
+      btn.textContent = '⏸ وقفي مؤقتًا';
+    } else if (recState === 'paused') {
+      $('recBarText').textContent = 'متوقف مؤقتًا، وكل اللي قلته محفوظ. دوسي «كمّلي» لو عايزة تكملي.';
+      btn.textContent = '▶ كمّلي';
+    } else {
+      btn.textContent = '🎤 ابدأي الكلام';
+    }
+    btn.disabled = recState === 'listening' && !SR ? true : false;
+  }
+
+  function showHeard() {
+    $('heardText').textContent = (attemptText + ' ' + interimText).trim();
+  }
+
+  function startSession() {
+    if (!SR) return;
+    rec = new SR();
+    rec.lang = 'en-US';
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.maxAlternatives = 1;
+    interimText = '';
+    rec.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const r = event.results[i];
+        if (r.isFinal) attemptText = (attemptText + ' ' + r[0].transcript).trim();
+        else interim += ' ' + r[0].transcript;
+      }
+      interimText = interim.trim();
+      showHeard();
+      paintRec();
+    };
+    rec.onerror = (event) => {
+      const map = {
+        'not-allowed': 'محتاجة تسمحي للمتصفح يستخدم الميكروفون.',
+        'service-not-allowed': 'خدمة التعرف على الكلام مش متاحة.',
+        'network': 'التعرف على الكلام محتاج نت شغال.',
+        'no-speech': 'مسمعتش حاجة، جرّبي تاني وأنا قريبة من الميكروفون.',
+        'audio-capture': 'مش لاقية ميكروفون.',
+        'aborted': ''
+      };
+      const msg = map[event.error];
+      if (msg) {
+        $('recStatus').textContent = msg;
+        $('recStatus').className = 'status err';
+      }
+    };
+    rec.onend = () => {
+      interimText = '';
+      if (finishing) { finishing = false; scoreAttempt(); return; }
+      if (recState === 'listening') {
+        // The phone's recogniser stopped by itself (silence). Keep what she said
+        // and wait for her to resume or finish; never score on its own.
+        recState = 'paused';
+        $('recStatus').textContent = 'التعرف وقف لوحده. اللي قلته محفوظ — دوسي «كمّلي» أو «خلصت».';
+        $('recStatus').className = 'status';
+        paintRec();
+        showHeard();
+      }
+    };
+    try {
+      rec.start();
+      recState = 'listening';
+      $('recStatus').textContent = '';
+      $('recStatus').className = 'status';
+      paintRec();
+    } catch (e) {
+      $('recStatus').textContent = 'مش قادرة أبدأ التسجيل، جرّبي تاني.';
+      $('recStatus').className = 'status err';
+      recState = 'paused';
+      paintRec();
+    }
+  }
+
+  function scoreAttempt() {
+    const cur = currentWord();
+    const heard = attemptText.trim();
+    recState = 'idle';
+    paintRec();
+    if (!heard) {
+      $('recStatus').textContent = 'مسمعتش كلام. جرّبي تاني.';
+      $('recStatus').className = 'status err';
+      return;
+    }
+    $('recStatus').textContent = 'خلصت. النتيجة تحت.';
+    $('recStatus').className = 'status';
+    const res = compare(cur.word.en, heard);
+    lastResult = res;
+    showResult(res, heard);
+  }
+
+  function onRecButton() {
     const cur = currentWord();
     if (!cur) return;
     if (!SR) {
@@ -486,64 +608,29 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       revealWord();
       return;
     }
-    if (recognizing) return;
-    const rec = new SR();
-    rec.lang = 'en-US';
-    rec.interimResults = true;
-    rec.continuous = false;
-    rec.maxAlternatives = 1;
-    let finalText = '';
-    recognizing = true;
-    $('recBtn').disabled = true;
-    $('recStatus').className = 'status';
-    $('recStatus').textContent = 'بسمعك… اتكلمي عادي.';
-    $('heardText').textContent = '';
-    $('resultCard').classList.add('hidden');
-
-    rec.onresult = (event) => {
-      let interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const r = event.results[i];
-        if (r.isFinal) finalText += ' ' + r[0].transcript;
-        else interim += ' ' + r[0].transcript;
-      }
-      $('heardText').textContent = (finalText + ' ' + interim).trim();
-    };
-    rec.onerror = (event) => {
-      const map = {
-        'not-allowed': 'محتاجة تسمحي للمتصفح يستخدم الميكروفون.',
-        'service-not-allowed': 'خدمة التعرف على الكلام مش متاحة.',
-        'network': 'التعرف على الكلام محتاج نت شغال.',
-        'no-speech': 'مسمعتش حاجة، جرّبي تاني وأنا قريبة من الميكروفون.',
-        'audio-capture': 'مش لاقية ميكروفون.'
-      };
-      $('recStatus').textContent = map[event.error] || ('حصلت مشكلة: ' + event.error);
-      $('recStatus').className = 'status err';
-    };
-    rec.onend = () => {
-      recognizing = false;
-      $('recBtn').disabled = false;
-      $('recBtn').textContent = '🎤 ابدأي الكلام';
-      const heard = finalText.trim();
-      if (!heard) {
-        if (!$('recStatus').textContent) $('recStatus').textContent = 'مسمعتش كلام. جرّبي تاني.';
-        return;
-      }
-      $('recStatus').textContent = 'خلصت.';
-      const res = compare(cur.word.en, heard);
-      lastResult = res;
-      showResult(res, heard);
-    };
-    try {
-      rec.start();
-      $('recBtn').textContent = '🎤 بسمعك…';
-    } catch (e) {
-      recognizing = false;
-      $('recBtn').disabled = false;
-      $('recBtn').textContent = '🎤 ابدأي الكلام';
-      $('recStatus').textContent = 'مش قادرة أبدأ التسجيل، جرّبي تاني.';
-      $('recStatus').className = 'status err';
+    if (recState === 'idle') {
+      attemptText = '';
+      interimText = '';
+      showHeard();
+      startSession();
+    } else if (recState === 'listening') {
+      recState = 'paused';
+      try { if (rec) rec.stop(); } catch (e) { /* already stopped */ }
+      paintRec();
+      showHeard();
+    } else if (recState === 'paused') {
+      startSession();
     }
+  }
+
+  function onFinish() {
+    if (!attemptText.trim()) return;
+    if (recState === 'listening' && rec) {
+      finishing = true;
+      try { rec.stop(); } catch (e) { finishing = false; scoreAttempt(); }
+      return;
+    }
+    scoreAttempt();
   }
 
   // Test hook: lets the page be exercised without a microphone.
@@ -561,7 +648,9 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     next() { qi++; renderDrill(); },
     get words() { return words.slice(); },
     get stats() { return JSON.parse(JSON.stringify(stats)); },
-    get current() { return currentWord(); }
+    get current() { return currentWord(); },
+    get attempt() { return { text: attemptText, state: recState }; },
+    finish() { onFinish(); }
   };
 
   $('typeToggle').addEventListener('click', (e) => {
@@ -576,7 +665,8 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     lastResult = res;
     showResult(res, text);
   });
-  $('recBtn').addEventListener('click', startRecognition);
+  $('recBtn').addEventListener('click', onRecButton);
+  $('finishBtn').addEventListener('click', onFinish);
   $('revealBtn').addEventListener('click', revealWord);
   $('nextBtn').addEventListener('click', () => {
     qi++;
