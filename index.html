@@ -116,7 +116,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <span id="doneText"></span>
       <div class="row" style="margin-top:12px">
         <button class="primary" type="button" id="againBtn">جلسة تانية</button>
-        <button class="ghost" type="button" id="freeBtn">تمرين حر</button>
+        <button class="ghost" type="button" id="freePracticeBtn">تمرين حر</button>
       </div>
     </div>
 
@@ -992,6 +992,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   let freeRec = null;
   let freeOn = false;
   let freeText = '';
+  let freeWatch = 0;
 
   function freeStart() {
     if (!SR) {
@@ -1013,8 +1014,21 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       $('freeStatus').textContent = (freeText + ' ' + interim).trim().slice(-120) || 'بسمعك…';
     };
     freeRec.onerror = (event) => {
-      if (event.error === 'not-allowed') {
-        $('freeStatus').textContent = 'محتاجة تسمحي للمتصفح يستخدم الميكروفون.';
+      const map = {
+        'not-allowed': 'الميكروفون مش مسموح للموقع. افتحي إعدادات المتصفح واسمحي للميكروفون، وبعدين دوسي تاني.',
+        'service-not-allowed': 'خدمة التعرف على الكلام مش متاحة على الجهاز ده.',
+        'audio-capture': 'مش لاقية ميكروفون. اتأكدي إن مفيش حاجة تانية شغالة عليه.',
+        'network': 'التعرف على الكلام محتاج نت شغال.',
+        'no-speech': 'مسمعتش حاجة. جرّبي تقربي من الميكروفون ودوسي تاني.',
+        'aborted': ''
+      };
+      const msg = map[event.error];
+      if (msg) {
+        freeOn = false;
+        clearTimeout(freeWatch);
+        const b = document.querySelector('#free #freeBtn');
+        if (b) b.textContent = '🎤 ابدأي الكلام';
+        $('freeStatus').textContent = msg;
         $('freeStatus').className = 'status err';
       }
     };
@@ -1025,19 +1039,32 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       freeText = '';
       freeRec.start();
       freeOn = true;
-      $('freeBtn').textContent = '⏹ خلصت';
+      const b = document.querySelector('#free #freeBtn');
+      if (b) b.textContent = '⏹ خلصت';
       $('freeStatus').textContent = 'بسمعك… اتكلمي براحتك.';
       $('freeStatus').className = 'status';
+      clearTimeout(freeWatch);
+      freeWatch = setTimeout(() => {
+        if (freeOn && !freeText.trim()) {
+          $('freeStatus').textContent = 'مسمعتش حاجة. اتأكدي إن الميكروفون مسموح للموقع من إعدادات المتصفح، وبعدين دوسي تاني.';
+          $('freeStatus').className = 'status err';
+        }
+      }, 9000);
     } catch (e) {
-      $('freeStatus').textContent = 'مش قادرة أبدأ. جرّبي تاني.';
+      freeOn = false;
+      const b = document.querySelector('#free #freeBtn');
+      if (b) b.textContent = '🎤 ابدأي الكلام';
+      $('freeStatus').textContent = 'مش قادرة أبدأ التسجيل: ' + ((e && e.message) || 'سبب غير معروف') + '. جرّبي تفتحي الصفحة في Chrome.';
       $('freeStatus').className = 'status err';
     }
   }
 
   function freeStop() {
     freeOn = false;
+    clearTimeout(freeWatch);
     if (freeRec) { try { freeRec.stop(); } catch (e) {} }
-    $('freeBtn').textContent = '🎤 ابدأي الكلام';
+    const b = document.querySelector('#free #freeBtn');
+    if (b) b.textContent = '🎤 ابدأي الكلام';
     $('freeStatus').textContent = '';
     paintFree();
   }
@@ -1117,10 +1144,10 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   $('tabWords').addEventListener('click', () => setTab('words'));
   $('tabFree').addEventListener('click', () => setTab('free'));
   $('tabProgress').addEventListener('click', () => setTab('progress'));
-  $('freeBtn').addEventListener('click', () => { if (freeOn) freeStop(); else freeStart(); });
+  document.querySelector('#free #freeBtn').addEventListener('click', () => { if (freeOn) freeStop(); else freeStart(); });
 
   $('againBtn').addEventListener('click', () => { queue = []; buildQueue(); renderDrill(); });
-  $('freeBtn').addEventListener('click', () => {
+  $('freePracticeBtn').addEventListener('click', () => {
     setMode = 'all';
     document.querySelectorAll('#setRow .chip-btn').forEach((x) => x.removeAttribute('aria-current'));
     const allBtn = document.querySelector('#setRow .chip-btn[data-set="all"]');
