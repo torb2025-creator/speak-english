@@ -63,6 +63,19 @@ ul.list li:first-child{border-top:0}
 .status{font-size:15px;color:var(--ink2);margin:10px 0 0;min-height:22px}
 .err{color:var(--red)}
 footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-top:1px solid var(--hair);padding-top:14px}
+.prog-grid{display:flex;gap:10px;margin:14px 0 0}
+.prog-box{flex:1 1 0;border:1px solid var(--hair);border-radius:14px;padding:14px 10px;text-align:center}
+.prog-num{font-size:28px;font-weight:800;line-height:1.1}
+.prog-lbl{font-size:13px;color:var(--ink2);margin-top:4px}
+.prog-bar{display:flex;height:12px;border-radius:8px;overflow:hidden;background:var(--soft);margin-top:14px}
+.prog-bar span{display:block;height:100%}
+#progBarSolid{background:#2f7d5f}
+#progBarShaky{background:#c98a1b}
+.prog-h{font-size:16px;margin:22px 0 8px}
+.ribbon{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin-top:6px}
+.ribbon.solid{background:#e6f2ec;color:#2f7d5f}
+.ribbon.shaky{background:#fbf0da;color:#8a5a00}
+.ribbon.new{background:var(--soft);color:var(--ink2)}
 </style>
 </head>
 <body>
@@ -80,6 +93,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tabDrill" aria-selected="true">تمرين</button>
     <button class="tab" role="tab" id="tabWords" aria-selected="false">كلماتي</button>
+    <button class="tab" role="tab" id="tabProgress" aria-selected="false">تقدّمي</button>
   </div>
 
   <section id="drill">
@@ -88,12 +102,22 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       روح على «كلماتي» وضيف أول جملة: العربي اللي بتفكري بيه، والإنجليزي اللي عايزة تقوليه.
     </div>
 
+    <div id="doneBox" class="note hidden">
+      <b id="doneTitle">خلصت الجلسة</b>
+      <span id="doneText"></span>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" type="button" id="againBtn">جلسة تانية</button>
+        <button class="ghost" type="button" id="freeBtn">تمرين حر</button>
+      </div>
+    </div>
+
     <div id="drillBox" class="hidden">
       <div class="toolbar">
         <div class="chips" id="setRow" role="group" aria-label="أنهي جمل">
-          <button class="chip-btn" type="button" data-set="all" aria-current="true">كل الجمل</button>
-          <button class="chip-btn" type="button" data-set="new">لسه ما اتمرنتش</button>
+          <button class="chip-btn" type="button" data-set="today" aria-current="true">جلسة النهارده</button>
           <button class="chip-btn" type="button" data-set="review">محتاجة مراجعة</button>
+          <button class="chip-btn" type="button" data-set="new">لسه ما اتمرنتش</button>
+          <button class="chip-btn" type="button" data-set="all">كل الجمل</button>
         </div>
         <div class="toolbar-end">
           <button class="chip-btn" type="button" id="shuffleBtn" aria-current="true">خلط: شغال</button>
@@ -138,6 +162,22 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
         <b>الحقيقة عن التقييم</b>
         التطبيق بيسمع الكلام ببرنامج التعرف على الكلام اللي في تليفونك، وبيقارن الكلمات بالجملة الصح: بيقولك أنهي كلمة ناقصة وأنهي كلمة غلط، ويدي درجة على الكلمات. مش بيقدر يحكم على اللكنة ولا على نطق الحروف، وممكن يغلط لو الكلام سريع أو في صوت في المكان.
       </div>
+    </div>
+  </section>
+
+  <section id="progress" class="hidden">
+    <h2>تقدّمي</h2>
+    <p class="fine">الجمل بتتراجع لوحدها على حسب اللي بتعمليه فيها: اللي بتغلطي فيه بيرجع بسرعة، واللي ثبتّيه بيرجع بعد فترة أطول.</p>
+    <div class="prog-grid">
+      <div class="prog-box"><div class="prog-num" id="progSolid">0</div><div class="prog-lbl">ثابتة</div></div>
+      <div class="prog-box"><div class="prog-num" id="progShaky">0</div><div class="prog-lbl">محتاجة مراجعة</div></div>
+      <div class="prog-box"><div class="prog-num" id="progNew">0</div><div class="prog-lbl">جديدة</div></div>
+    </div>
+    <div class="prog-bar"><span id="progBarSolid"></span><span id="progBarShaky"></span></div>
+    <p class="fine" id="progToday"></p>
+    <div id="progListWrap">
+      <h3 class="prog-h">أول حاجة محتاجة شغل</h3>
+      <ul class="list" id="progList"></ul>
     </div>
   </section>
 
@@ -238,12 +278,54 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   let setMode = 'all';
   let shuffleOn = true;
 
+  // ---------- review loop ----------
+  // A sentence moves forward only on a scored attempt, never because she saw it.
+  // box = how well it is known; due = the day it comes back on.
+  const BOX_DAYS = [0, 1, 3, 7, 16, 35];
+  const PASS = 90;
+  const dayStr = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const todayStr = () => dayStr(new Date());
+  const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayStr(d); };
+
+  function levelOf(w) {
+    const st = stats[w.id];
+    if (!st) return 'new';
+    if ((st.box || 0) >= 3 && st.last >= PASS) return 'solid';
+    return 'shaky';
+  }
+  const isDue = (w) => { const st = stats[w.id]; return !!st && !!st.due && st.due <= todayStr(); };
+
+  function recordAttempt(w, score) {
+    const prev = stats[w.id] || { tries: 0, best: 0, last: 0, box: 0, streak: 0, lapses: 0 };
+    const good = score >= PASS;
+    const box = good ? Math.min((prev.box || 0) + 1, BOX_DAYS.length - 1) : Math.max((prev.box || 0) - 2, 0);
+    stats[w.id] = {
+      tries: (prev.tries || 0) + 1,
+      best: Math.max(prev.best || 0, score),
+      last: score,
+      box,
+      streak: good ? (prev.streak || 0) + 1 : 0,
+      lapses: (prev.lapses || 0) + (good ? 0 : 1),
+      due: addDays(BOX_DAYS[box]),
+      seen: todayStr()
+    };
+    saveStats();
+  }
+
   function buildQueue() {
-    let pool = words.map((w, i) => i);
-    if (setMode === 'new') pool = pool.filter((i) => !stats[words[i].id]);
-    if (setMode === 'review') pool = pool.filter((i) => stats[words[i].id] && stats[words[i].id].last < 100);
-    if (!pool.length) pool = words.map((w, i) => i);
-    if (shuffleOn) {
+    const idx = words.map((w, i) => i);
+    const due = idx.filter((i) => isDue(words[i]))
+      .sort((a, b) => {
+        const A = stats[words[a].id], B = stats[words[b].id];
+        return ((B.lapses || 0) - (A.lapses || 0)) || String(A.due).localeCompare(String(B.due));
+      });
+    const fresh = idx.filter((i) => !stats[words[i].id]).slice(0, 5);
+    let pool;
+    if (setMode === 'today') pool = due.concat(fresh);
+    else if (setMode === 'review') pool = idx.filter((i) => stats[words[i].id] && levelOf(words[i]) === 'shaky');
+    else if (setMode === 'new') pool = idx.filter((i) => !stats[words[i].id]);
+    else pool = idx;
+    if (shuffleOn && setMode !== 'today') {
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
@@ -252,10 +334,11 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     queue = pool;
     qi = 0;
   }
+
   function currentWord() {
     if (!words.length) return null;
     if (!queue.length) buildQueue();
-    if (qi >= queue.length) { buildQueue(); }
+    if (!queue.length || qi >= queue.length) return null;
     const idx = queue[qi];
     return { word: words[idx], index: idx };
   }
@@ -337,8 +420,69 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   // ---------- words ----------
   function badge(w) {
     const st = stats[w.id];
-    if (!st) return 'لسه جديدة';
-    return 'آخر مرة ' + st.last + '٪';
+    const lvl = levelOf(w);
+    if (!st) return 'جديدة — لسه ما اتمرنتش';
+    const days = BOX_DAYS[st.box || 0];
+    const back = days === 0 ? 'بترجع الجلسة الجاية' : ('بترجع بعد ' + days + ' يوم');
+    return 'آخر مرة ' + st.last + '٪ — ' + (lvl === 'solid' ? 'ثابتة' : 'محتاجة مراجعة') + ' — ' + back;
+  }
+
+  function showDone() {
+    const due = words.filter(isDue).length;
+    const shaky = words.filter((w) => levelOf(w) === 'shaky').length;
+    let text;
+    if (setMode === 'today') {
+      text = due ? ('فاضل ' + due + ' جملة مستنية المراجعة.') : 'مفيش جمل مستنية النهارده. اللي بتغلطي فيه هيرجع تاني بكرة.';
+    } else if (setMode === 'review') {
+      text = shaky ? ('لسه ' + shaky + ' جملة محتاجة مراجعة.') : 'مفيش جمل محتاجة مراجعة دلوقتي.';
+    } else if (setMode === 'new') {
+      text = 'مفيش جمل جديدة. كل حاجة اتمرنتي عليها مرة على الأقل.';
+    } else {
+      text = 'خلصتي الجمل كلها في اللفة دي.';
+    }
+    $('doneTitle').textContent = 'خلصت اللفة';
+    $('doneText').textContent = ' ' + text;
+    $('doneBox').classList.remove('hidden');
+  }
+
+  function renderProgress() {
+    const counts = { solid: 0, shaky: 0, new: 0 };
+    words.forEach((w) => { counts[levelOf(w)] += 1; });
+    $('progSolid').textContent = counts.solid;
+    $('progShaky').textContent = counts.shaky;
+    $('progNew').textContent = counts.new;
+    const total = words.length || 1;
+    $('progBarSolid').style.width = (counts.solid / total * 100) + '%';
+    $('progBarShaky').style.width = (counts.shaky / total * 100) + '%';
+    const due = words.filter(isDue).length;
+    $('progToday').textContent = !words.length
+      ? 'لسه مفيش جمل.'
+      : (due ? ('عندك ' + due + ' جملة مستنية المراجعة النهارده.') : 'مفيش جمل مستنية النهارده.');
+    const list = $('progList');
+    list.innerHTML = '';
+    const shaky = words.filter((w) => levelOf(w) === 'shaky')
+      .sort((a, b) => ((stats[b.id].lapses || 0) - (stats[a.id].lapses || 0)) || ((stats[a.id].last || 0) - (stats[b.id].last || 0)))
+      .slice(0, 6);
+    $('progListWrap').classList.toggle('hidden', shaky.length === 0);
+    shaky.forEach((w) => {
+      const li = document.createElement('li');
+      const box = document.createElement('div');
+      box.style.flex = '1 1 auto';
+      box.style.minWidth = '0';
+      const ar = document.createElement('div');
+      ar.className = 'w-ar';
+      ar.textContent = w.ar;
+      const en = document.createElement('div');
+      en.className = 'w-en';
+      en.textContent = w.en;
+      const tag = document.createElement('div');
+      tag.className = 'w-tag needs';
+      const st = stats[w.id];
+      tag.textContent = 'آخر مرة ' + st.last + '٪ — غلطت فيها ' + (st.lapses || 0) + ' مرة';
+      box.append(ar, en, tag);
+      li.append(box);
+      list.append(li);
+    });
   }
 
   function renderWords() {
@@ -403,9 +547,15 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   function renderDrill() {
     const has = words.length > 0;
     $('empty').classList.toggle('hidden', has);
-    $('drillBox').classList.toggle('hidden', !has);
-    if (!has) return;
+    if (!has) { $('drillBox').classList.add('hidden'); $('doneBox').classList.add('hidden'); return; }
     const cur = currentWord();
+    if (!cur) {
+      $('drillBox').classList.add('hidden');
+      showDone();
+      return;
+    }
+    $('drillBox').classList.remove('hidden');
+    $('doneBox').classList.add('hidden');
     const w = cur.word;
     $('promptAr').textContent = w.ar;
     $('resultCard').classList.add('hidden');
@@ -480,10 +630,9 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       ? 'كل الكلمات اتقالت صح.'
       : 'ركزي على الكلمات الحمرا. التطبيق بيقارن الكلمات، مش بيحكم على اللكنة.';
 
-    const prev = stats[w.id] || { tries: 0, best: 0, last: 0 };
-    stats[w.id] = { tries: prev.tries + 1, best: Math.max(prev.best, res.score), last: res.score };
-    saveStats();
+    recordAttempt(w, res.score);
     renderWords();
+    renderProgress();
   }
 
   // ---------- speech ----------
@@ -650,7 +799,12 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     get stats() { return JSON.parse(JSON.stringify(stats)); },
     get current() { return currentWord(); },
     get attempt() { return { text: attemptText, state: recState }; },
-    finish() { onFinish(); }
+    finish() { onFinish(); },
+    record(score) { const cur = currentWord(); if (cur) { recordAttempt(cur.word, score); renderWords(); renderProgress(); } },
+    newSession() { queue = []; buildQueue(); renderDrill(); },
+    level(id) { const w = words.find((x) => x.id === id); return w ? levelOf(w) : null; },
+    setDue(id, iso) { if (stats[id]) { stats[id].due = iso; saveStats(); } },
+    setSet(mode) { setMode = mode; queue = []; buildQueue(); renderDrill(); }
   };
 
   $('typeToggle').addEventListener('click', (e) => {
@@ -693,16 +847,30 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   });
 
   function setTab(name) {
-    const drill = name === 'drill';
-    $('tabDrill').setAttribute('aria-selected', String(drill));
-    $('tabWords').setAttribute('aria-selected', String(!drill));
-    $('drill').classList.toggle('hidden', !drill);
-    $('words').classList.toggle('hidden', drill);
+    ['drill', 'words', 'progress'].forEach((n) => {
+      const on = n === name;
+      $('tab' + n.charAt(0).toUpperCase() + n.slice(1)).setAttribute('aria-selected', String(on));
+      $(n).classList.toggle('hidden', !on);
+    });
+    if (name === 'progress') renderProgress();
   }
   $('tabDrill').addEventListener('click', () => setTab('drill'));
   $('tabWords').addEventListener('click', () => setTab('words'));
+  $('tabProgress').addEventListener('click', () => setTab('progress'));
+
+  $('againBtn').addEventListener('click', () => { queue = []; buildQueue(); renderDrill(); });
+  $('freeBtn').addEventListener('click', () => {
+    setMode = 'all';
+    document.querySelectorAll('#setRow .chip-btn').forEach((x) => x.removeAttribute('aria-current'));
+    const allBtn = document.querySelector('#setRow .chip-btn[data-set="all"]');
+    if (allBtn) allBtn.setAttribute('aria-current', 'true');
+    queue = [];
+    buildQueue();
+    renderDrill();
+  });
 
   renderWords();
+  renderProgress();
   buildQueue();
   renderDrill();
 })();
