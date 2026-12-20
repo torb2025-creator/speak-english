@@ -92,7 +92,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 .freeview .right{display:block;color:#1f8a52;font-weight:800}
 .freeview .pair{display:inline-block;vertical-align:baseline;margin:0 4px;line-height:1.25;text-align:left}
 .speak{margin-top:8px;font-size:15px}
-.hello{font-size:16px;line-height:1.7;color:var(--ink2);margin:6px 0 12px;text-align:right}
+.hello{font-size:17px;line-height:1.6;color:var(--ink2);margin:6px 0 14px;text-align:left;direction:ltr}
 .hello b{color:var(--ink)}
 .speaknote{font-size:13px;color:var(--ink2);margin-top:6px}
 </style>
@@ -107,10 +107,10 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <path d="M24 33v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
     </svg>
     <h1>اتكلم إنجليزي</h1>
-    <span class="build" id="buildStamp">نسخة 8</span>
+    <span class="build" id="buildStamp">نسخة 9</span>
   </header>
 
-  <p class="hello" id="hello"></p>
+  <p class="hello" id="hello" dir="ltr"></p>
 
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tabDrill" aria-selected="true">تمرين</button>
@@ -715,40 +715,36 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 
   // ---------- greeting ----------
   const HELLO = [
-    'خطوة صغيرة كل يوم أحسن من مذاكرة كبيرة مرة في الأسبوع.',
-    'إنتي أقوى من الإحساس اللي بيقولك مش هتعرفي.',
-    'كل جملة بتقوليها بتقرّبك من اليوم اللي هتتكلمي فيه من غير تفكير.',
-    'اللي بيتكرر بيبقى سهل، واللي بقى سهل بقى طبيعي.',
-    'مش لازم تكوني مثالية، لازم تكوني مستمرة.',
-    'إنجليزيتك بتحسن من غير ما تحسي، والنتيجة بتبان مع الوقت.',
-    'الغلط مش فشل، الغلط هو الطريقة الوحيدة إنك تتعلمي.',
-    'خدي وقتك، المهم متسيبيش.',
-    'إنتي بتعملي حاجة ناس كتير بتتمناها: بتحاولي.',
-    'النهارده جملة واحدة صح، وبكرة عشرة.',
-    'مفيش حد اتولد وهو بيعرف، كله بدأ من هنا.',
-    'اللي بتعمليه النهارده هو اللي هتشكري نفسك عليه بعد سنة.',
-    'بطلي تستني اليوم اللي هتحسي فيه إنك جاهزة، ابدأي وانتي مش جاهزة.',
-    'لسه بدري على الحكم على نفسك، كمّلي بس.',
-    'المذاكرة مش دايمًا ممتعة، بس النتيجة دايمًا بتفرح.',
-    'انتي بتتعلمي لغة، مش بتحفظي، وده الفرق كله.'
+    "Let's do a few sentences and stop.",
+    'One sentence at a time is enough.',
+    "Say it out loud, even if it isn't perfect.",
+    "You're getting faster. Keep going.",
+    'Mistakes are how the words stick.',
+    'Just five minutes today.',
+    'Start with one you find hard.',
+    "You don't have to be perfect, just clear.",
+    'Your accent gets better every time you speak.',
+    'Say it again if it felt wrong.',
+    'Pick up where you left off.',
+    "Nobody's listening. Speak freely."
   ];
   function paintHello() {
     const el = $('hello');
     if (!el) return;
     const h = new Date().getHours();
-    let time;
-    if (h >= 5 && h < 12) time = 'صباح الخير يا رنا';
-    else if (h >= 12 && h < 17) time = 'نهارك سعيد يا رنا';
-    else if (h >= 17 && h < 24) time = 'مساء الخير يا رنا';
-    else time = 'سهرة لطيفة يا رنا';
+    let hi;
+    if (h >= 5 && h < 12) hi = 'Good morning, Rana.';
+    else if (h >= 12 && h < 17) hi = 'Good afternoon, Rana.';
+    else if (h >= 17 && h < 23) hi = 'Good evening, Rana.';
+    else hi = 'Still up, Rana?';
     let last = -1;
-    try { last = Number(localStorage.getItem('speak-en.hello.v1')); } catch (e) { last = -1; }
+    try { last = Number(localStorage.getItem('speak-en.hello.v2')); } catch (e) { last = -1; }
     let pick = Math.floor(Math.random() * HELLO.length);
     if (HELLO.length > 1 && pick === last) pick = (pick + 1) % HELLO.length;
-    try { localStorage.setItem('speak-en.hello.v1', String(pick)); } catch (e) { /* storage off */ }
+    try { localStorage.setItem('speak-en.hello.v2', String(pick)); } catch (e) { /* storage off */ }
     el.innerHTML = '';
     const b = document.createElement('b');
-    b.textContent = time + '.';
+    b.textContent = hi;
     el.append(b, document.createElement('br'), document.createTextNode(HELLO[pick]));
   }
 
