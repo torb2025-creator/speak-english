@@ -92,6 +92,9 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 .freeview .right{display:block;color:#1f8a52;font-weight:800}
 .freeview .pair{display:inline-block;vertical-align:baseline;margin:0 4px;line-height:1.25;text-align:left}
 .speak{margin-top:8px;font-size:15px}
+.hello{font-size:16px;line-height:1.7;color:var(--ink2);margin:6px 0 12px;text-align:right}
+.hello b{color:var(--ink)}
+.speaknote{font-size:13px;color:var(--ink2);margin-top:6px}
 </style>
 </head>
 <body>
@@ -104,8 +107,10 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <path d="M24 33v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
     </svg>
     <h1>اتكلم إنجليزي</h1>
-    <span class="build" id="buildStamp">نسخة 7</span>
+    <span class="build" id="buildStamp">نسخة 8</span>
   </header>
+
+  <p class="hello" id="hello"></p>
 
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tabDrill" aria-selected="true">تمرين</button>
@@ -166,6 +171,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
         <div class="fine">الجملة الصح</div>
         <div class="en-target" id="targetEn"></div>
         <button class="ghost speak" id="speakBtn" type="button" aria-label="اسمعي الجملة">🔊 اسمعيها</button>
+        <div class="speaknote" id="speakNote"></div>
         <div class="fine" style="margin-top:14px">اللي اتسمع منك</div>
         <div class="heard" id="heardText" dir="ltr"></div>
         <div class="row" style="margin-top:8px">
@@ -707,18 +713,73 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     }
   }
 
+  // ---------- greeting ----------
+  const HELLO = [
+    'خطوة صغيرة كل يوم أحسن من مذاكرة كبيرة مرة في الأسبوع.',
+    'إنتي أقوى من الإحساس اللي بيقولك مش هتعرفي.',
+    'كل جملة بتقوليها بتقرّبك من اليوم اللي هتتكلمي فيه من غير تفكير.',
+    'اللي بيتكرر بيبقى سهل، واللي بقى سهل بقى طبيعي.',
+    'مش لازم تكوني مثالية، لازم تكوني مستمرة.',
+    'إنجليزيتك بتحسن من غير ما تحسي، والنتيجة بتبان مع الوقت.',
+    'الغلط مش فشل، الغلط هو الطريقة الوحيدة إنك تتعلمي.',
+    'خدي وقتك، المهم متسيبيش.',
+    'إنتي بتعملي حاجة ناس كتير بتتمناها: بتحاولي.',
+    'النهارده جملة واحدة صح، وبكرة عشرة.',
+    'مفيش حد اتولد وهو بيعرف، كله بدأ من هنا.',
+    'اللي بتعمليه النهارده هو اللي هتشكري نفسك عليه بعد سنة.',
+    'بطلي تستني اليوم اللي هتحسي فيه إنك جاهزة، ابدأي وانتي مش جاهزة.',
+    'لسه بدري على الحكم على نفسك، كمّلي بس.',
+    'المذاكرة مش دايمًا ممتعة، بس النتيجة دايمًا بتفرح.',
+    'انتي بتتعلمي لغة، مش بتحفظي، وده الفرق كله.'
+  ];
+  function paintHello() {
+    const el = $('hello');
+    if (!el) return;
+    const h = new Date().getHours();
+    let time;
+    if (h >= 5 && h < 12) time = 'صباح الخير يا رنا';
+    else if (h >= 12 && h < 17) time = 'نهارك سعيد يا رنا';
+    else if (h >= 17 && h < 24) time = 'مساء الخير يا رنا';
+    else time = 'سهرة لطيفة يا رنا';
+    let last = -1;
+    try { last = Number(localStorage.getItem('speak-en.hello.v1')); } catch (e) { last = -1; }
+    let pick = Math.floor(Math.random() * HELLO.length);
+    if (HELLO.length > 1 && pick === last) pick = (pick + 1) % HELLO.length;
+    try { localStorage.setItem('speak-en.hello.v1', String(pick)); } catch (e) { /* storage off */ }
+    el.innerHTML = '';
+    const b = document.createElement('b');
+    b.textContent = time + '.';
+    el.append(b, document.createElement('br'), document.createTextNode(HELLO[pick]));
+  }
+
   // ---------- speaking the sentence out loud ----------
   const synth = window.speechSynthesis;
   function pickEnglishVoice() {
     if (!synth || !synth.getVoices) return null;
     const voices = synth.getVoices() || [];
     const en = voices.filter((v) => /^en(-|_)?/i.test(v.lang || ''));
-    return en.find((v) => /^en[-_]US/i.test(v.lang)) || en[0] || null;
+    if (!en.length) return null;
+    const score = (v) => {
+      let s = 0;
+      if (/^en[-_]US/i.test(v.lang || '')) s += 10;
+      if (/natural|neural|premium|enhanced|siri|google|wavenet/i.test(v.name || '')) s += 6;
+      if (v.localService === false) s += 2;   // cloud voices usually sound better
+      if (/compact|espeak/i.test(v.name || '')) s -= 4;
+      if (v.default) s += 1;
+      return s;
+    };
+    return en.slice().sort((a, b) => score(b) - score(a))[0];
   }
   let speakAudio = null;
 
+  function sayNoRecording() {
+    const note = $('speakNote');
+    if (note) note.textContent = 'الجملة دي لسه من غير تسجيل، فالصوت اللي بتسمعيه صوت التليفون.';
+  }
+
   function speechFallback(text) {
     if (!synth || !text) return;
+    sayNoRecording();
     try {
       synth.cancel();
       const u = new SpeechSynthesisUtterance(text);
@@ -741,6 +802,8 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     if (speakAudio) { try { speakAudio.pause(); } catch (e) {} speakAudio = null; }
     if (id && /^[wd]\d+$/.test(id)) {
       try {
+        const note = $('speakNote');
+        if (note) note.textContent = '';
         const a = new Audio('/speak-english/audio/' + id + '.mp3');
         a.preload = 'none';
         speakAudio = a;
@@ -995,6 +1058,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     freeHeard(text) { freeText = text; paintFree(); },
     retry() { retryAttempt(); },
     speak() { speakSentence(); },
+    hello() { return document.getElementById('hello').textContent; },
     record(score) { const cur = currentWord(); if (cur) { recordAttempt(cur.word, score); renderWords(); renderProgress(); } },
     newSession() { queue = []; buildQueue(); renderDrill(); },
     level(id) { const w = words.find((x) => x.id === id); return w ? levelOf(w) : null; },
@@ -1333,6 +1397,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     renderDrill();
   });
 
+  paintHello();
   initSpeak();
   checkSupport();
   renderWords();
