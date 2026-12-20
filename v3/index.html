@@ -92,7 +92,9 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 .freeview .right{display:block;color:#1f8a52;font-weight:800}
 .freeview .pair{display:inline-block;vertical-align:baseline;margin:0 4px;line-height:1.25;text-align:left}
 .speak{margin-top:8px;font-size:15px}
-.hello{font-size:17px;line-height:1.6;color:var(--ink2);margin:6px 0 14px;text-align:left;direction:ltr}
+.hello{margin:6px 0 14px}
+.hello-name{font-size:19px;font-weight:800;color:var(--ink);text-align:left;direction:ltr}
+.hello-msg{font-size:16px;line-height:1.7;color:var(--ink2);text-align:right;direction:rtl;margin-top:2px}
 .hello b{color:var(--ink)}
 .speaknote{font-size:13px;color:var(--ink2);margin-top:6px}
 .heard.editing{border:1px dashed var(--purple);border-radius:10px;padding:10px;background:#faf7ff}
@@ -109,10 +111,10 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <path d="M24 33v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
     </svg>
     <h1>اتكلم إنجليزي</h1>
-    <span class="build" id="buildStamp">نسخة 11</span>
+    <span class="build" id="buildStamp">نسخة 12</span>
   </header>
 
-  <p class="hello" id="hello" dir="ltr"></p>
+  <div class="hello"><div class="hello-name" id="helloName" dir="ltr"></div><div class="hello-msg" id="helloMsg" dir="rtl"></div></div>
 
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tabDrill" aria-selected="true">تمرين</button>
@@ -716,32 +718,33 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 
   // ---------- greeting ----------
   const HELLO = [
-    "Let's do a few sentences and stop.",
-    'One sentence at a time is enough.',
-    "Say it out loud, even if it isn't perfect.",
-    "You're getting faster. Keep going.",
-    'Mistakes are how the words stick.',
-    'Just five minutes today.',
-    'Start with one you find hard.',
-    "You don't have to be perfect, just clear.",
-    'Your accent gets better every time you speak.',
-    'Say it again if it felt wrong.',
-    'Pick up where you left off.',
-    "Nobody's listening. Speak freely."
+    'جملة واحدة في اليوم كفاية.',
+    'قوليها بصوت عالي، حتى لو مش مظبوطة.',
+    'انتي بتتحسني، كمّلي.',
+    'الغلط هو اللي بيثبّت الكلمة.',
+    'خمس دقايق بس النهارده.',
+    'ابدأي بالجملة الصعبة.',
+    'مش لازم تكوني مثالية، المهم تكوني واضحة.',
+    'لو حسيتي إنها غلط، قوليها تاني.',
+    'كمّلي من حيث ما وقفتي.',
+    'محدش سامعك، اتكلمي براحتك.',
+    'خدي وقتك، مفيش استعجال.',
+    'كل مرة بتتكلمي بتفرق.'
   ];
   function paintHello() {
-    const el = $('hello');
-    if (!el) return;
-    const hi = 'Hello Rana';
+    const nameEl = $('helloName');
+    const msgEl = $('helloMsg');
+    if (!nameEl || !msgEl) return;
+    let name = '';
+    try { name = (localStorage.getItem('speak-en.name.v1') || '').trim(); } catch (e) { name = ''; }
+    if (!name) name = 'Rana';
+    nameEl.textContent = name ? ('Hello ' + name) : 'Hello';
     let last = -1;
-    try { last = Number(localStorage.getItem('speak-en.hello.v2')); } catch (e) { last = -1; }
+    try { last = Number(localStorage.getItem('speak-en.hello.v3')); } catch (e) { last = -1; }
     let pick = Math.floor(Math.random() * HELLO.length);
     if (HELLO.length > 1 && pick === last) pick = (pick + 1) % HELLO.length;
-    try { localStorage.setItem('speak-en.hello.v2', String(pick)); } catch (e) { /* storage off */ }
-    el.innerHTML = '';
-    const b = document.createElement('b');
-    b.textContent = hi;
-    el.append(b, document.createElement('br'), document.createTextNode(HELLO[pick]));
+    try { localStorage.setItem('speak-en.hello.v3', String(pick)); } catch (e) { /* storage off */ }
+    msgEl.textContent = HELLO[pick];
   }
 
   // ---------- speaking the sentence out loud ----------
@@ -1093,7 +1096,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     freeHeard(text) { freeText = text; paintFree(); },
     retry() { retryAttempt(); },
     speak() { speakSentence(); },
-    hello() { return document.getElementById('hello').textContent; },
+    hello() { return document.getElementById('helloName').textContent + ' / ' + document.getElementById('helloMsg').textContent; },
     record(score) { const cur = currentWord(); if (cur) { recordAttempt(cur.word, score); renderWords(); renderProgress(); } },
     newSession() { queue = []; buildQueue(); renderDrill(); },
     level(id) { const w = words.find((x) => x.id === id); return w ? levelOf(w) : null; },
