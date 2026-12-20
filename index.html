@@ -86,10 +86,12 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 .free-lbl{font-size:12px;color:var(--ink2);margin-top:2px}
 .build{font-size:11px;color:var(--ink2);border:1px solid var(--hair);border-radius:999px;padding:2px 8px;margin-inline-start:8px;vertical-align:middle}
 #freeEdit{width:100%;font-size:19px;line-height:1.9;padding:14px;border:1px solid var(--hair);border-radius:14px;direction:ltr;text-align:left}
-.freeview{font-size:19px;line-height:2.2;padding:14px;border:1px solid var(--hair);border-radius:14px;background:#fff}
+.freeview p{margin:0 0 6px}
+.freeview{font-size:19px;line-height:2.6;padding:14px;border:1px solid var(--hair);border-radius:14px;background:#fff;text-align:left}
 .freeview .wrong{display:block;color:#c22b2b;font-weight:700}
 .freeview .right{display:block;color:#1f8a52;font-weight:800}
-.freeview .pair{display:inline-flex;flex-direction:column;align-items:flex-start;vertical-align:bottom;margin:0 6px}
+.freeview .pair{display:inline-block;vertical-align:baseline;margin:0 4px;line-height:1.25;text-align:left}
+.speak{margin-top:8px;font-size:15px}
 </style>
 </head>
 <body>
@@ -102,7 +104,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <path d="M24 33v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
     </svg>
     <h1>اتكلم إنجليزي</h1>
-    <span class="build" id="buildStamp">نسخة 5</span>
+    <span class="build" id="buildStamp">نسخة 6</span>
   </header>
 
   <div class="tabs" role="tablist">
@@ -163,6 +165,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <div class="card hidden" id="resultCard">
         <div class="fine">الجملة الصح</div>
         <div class="en-target" id="targetEn"></div>
+        <button class="ghost speak" id="speakBtn" type="button" aria-label="اسمعي الجملة">🔊 اسمعيها</button>
         <div class="fine" style="margin-top:14px">اللي اتسمع منك</div>
         <div class="heard" id="heardText" dir="ltr"></div>
         <div class="row" style="margin-top:8px">
@@ -704,6 +707,38 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     }
   }
 
+  // ---------- speaking the sentence out loud ----------
+  const synth = window.speechSynthesis;
+  function pickEnglishVoice() {
+    if (!synth || !synth.getVoices) return null;
+    const voices = synth.getVoices() || [];
+    const en = voices.filter((v) => /^en(-|_)?/i.test(v.lang || ''));
+    return en.find((v) => /^en[-_]US/i.test(v.lang)) || en[0] || null;
+  }
+  function speakSentence() {
+    const text = ($('targetEn').textContent || '').trim();
+    if (!synth || !text) return;
+    try {
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const v = pickEnglishVoice();
+      u.lang = 'en-US';
+      if (v) u.voice = v;
+      u.rate = 0.9;
+      u.pitch = 1;
+      synth.speak(u);
+    } catch (e) { /* nothing to do */ }
+  }
+  function initSpeak() {
+    const btn = $('speakBtn');
+    if (!btn) return;
+    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') { btn.classList.add('hidden'); return; }
+    btn.addEventListener('click', speakSentence);
+    if (synth.getVoices && (!synth.getVoices() || !synth.getVoices().length)) {
+      synth.onvoiceschanged = () => { /* voices arrive late on some phones */ };
+    }
+  }
+
   function showResult(res, heard, isEdit) {
     const cur = currentWord();
     const w = cur.word;
@@ -935,6 +970,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     finish() { onFinish(); },
     freeHeard(text) { freeText = text; paintFree(); },
     retry() { retryAttempt(); },
+    speak() { speakSentence(); },
     record(score) { const cur = currentWord(); if (cur) { recordAttempt(cur.word, score); renderWords(); renderProgress(); } },
     newSession() { queue = []; buildQueue(); renderDrill(); },
     level(id) { const w = words.find((x) => x.id === id); return w ? levelOf(w) : null; },
@@ -1273,6 +1309,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     renderDrill();
   });
 
+  initSpeak();
   checkSupport();
   renderWords();
   renderProgress();
