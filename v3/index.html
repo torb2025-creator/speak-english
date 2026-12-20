@@ -95,6 +95,8 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 .hello{font-size:17px;line-height:1.6;color:var(--ink2);margin:6px 0 14px;text-align:left;direction:ltr}
 .hello b{color:var(--ink)}
 .speaknote{font-size:13px;color:var(--ink2);margin-top:6px}
+.heard.editing{border:1px dashed var(--purple);border-radius:10px;padding:10px;background:#faf7ff}
+.go.grade,.primary.grade{font-size:18px;padding:14px 22px;width:100%;background:var(--purple);color:#fff;border:0;border-radius:14px;font-weight:800}
 </style>
 </head>
 <body>
@@ -107,7 +109,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <path d="M24 33v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
     </svg>
     <h1>اتكلم إنجليزي</h1>
-    <span class="build" id="buildStamp">نسخة 10</span>
+    <span class="build" id="buildStamp">نسخة 11</span>
   </header>
 
   <p class="hello" id="hello" dir="ltr"></p>
@@ -150,12 +152,12 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <div class="fine">الجملة بالعربي</div>
       <div class="ar-prompt" id="promptAr"></div>
       <div class="fine" id="lastTime"></div>
-      <p class="fine">دوسي «ابدأي الكلام» وقولي الجملة بصوت عالي. لو حبيتي توقفي شوية، دوسي «وقفي مؤقتًا» وبعدين «كمّلي» — كل اللي قلته بيتحفظ. لما تخلصي خالص دوسي «خلصت — قيّمي».</p>
+      <p class="fine">دوسي «ابدأي الكلام» وقولي الجملة بصوت عالي. لو حبيتي توقفي شوية، دوسي «وقفي مؤقتًا» وبعدين «كمّلي» — كل اللي قلته بيتحفظ. لما تخلصي دوسي «خلصت»، بعدين عدّلي أي كلمة سمعها غلط، وبعدين دوسي «قيّمني».</p>
 
       <div class="recbar hidden" id="recBar"><span class="dot"></span><span id="recBarText"></span></div>
       <div class="row" style="margin-top:12px">
         <button class="primary" id="recBtn">🎤 ابدأي الكلام</button>
-        <button class="primary" id="finishBtn" disabled style="background:var(--green)">خلصت — قيّمي</button>
+        <button class="primary" id="finishBtn" disabled style="background:var(--green)">خلصت</button>
         <button class="ghost" id="revealBtn">شوفي الجملة</button>
         <button class="ghost" id="retryBtn" type="button">امسحي وابدأي تاني</button>
       </div>
@@ -174,9 +176,8 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
         <div class="speaknote" id="speakNote"></div>
         <div class="fine" style="margin-top:14px">اللي اتسمع منك</div>
         <div class="heard" id="heardText" dir="ltr"></div>
-        <div class="row" style="margin-top:8px">
-          <button class="ghost" id="editHeardBtn" type="button">عدّلي اللي اتسمع</button>
-          <button class="ghost hidden" id="rescoreBtn" type="button">قيّمي الكلام المعدّل</button>
+        <div class="row hidden" id="gradeRow" style="margin-top:10px">
+          <button class="primary grade" id="gradeBtn" type="button">قيّمني</button>
         </div>
         <div class="score" id="scoreText"></div>
         <div class="bar"><span id="scoreBar"></span></div>
@@ -709,7 +710,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       $('scoreBar').style.width = '0%';
       $('missedBox').innerHTML = '';
       $('extraBox').innerHTML = '';
-      $('judgeNote').textContent = 'لسه ما سمعتش منك. دوسي «ابدأي الكلام»، ولما تخلصي دوسي «خلصت — قيّمي» لو عايزة الدرجة.';
+      $('judgeNote').textContent = 'لسه ما سمعتش منك. دوسي «ابدأي الكلام»، ولما تخلصي دوسي «خلصت» وبعدين «قيّمني».';
     }
   }
 
@@ -946,7 +947,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     };
     rec.onend = () => {
       interimText = '';
-      if (finishing) { finishing = false; scoreAttempt(); return; }
+      if (finishing) { finishing = false; presentAttempt(); return; }
       if (recState === 'listening') {
         // The phone's recogniser stops on its own after a short silence. Instead of
         // stopping her there, start it again and keep everything she has said.
@@ -1018,14 +1019,56 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     }
   }
 
+  // Stopping is not scoring. It shows her what was heard, she fixes it, then she
+  // taps «قيّمني» and only that tap compares and scores.
+  function presentAttempt() {
+    const heard = attemptText.trim();
+    recState = 'idle';
+    paintRec();
+    if (!heard) {
+      $('recStatus').textContent = 'مسمعتش كلام. جرّبي تاني.';
+      $('recStatus').className = 'status err';
+      return;
+    }
+    const cur = currentWord();
+    if (cur) $('targetEn').textContent = cur.word.en;
+    const box = $('heardText');
+    box.textContent = heard;
+    box.setAttribute('contenteditable', 'true');
+    box.classList.add('editing');
+    $('resultCard').classList.remove('hidden');
+    $('gradeRow').classList.remove('hidden');
+    $('scoreText').textContent = '';
+    $('scoreBar').style.width = '0%';
+    $('missedBox').innerHTML = '';
+    $('extraBox').innerHTML = '';
+    $('judgeNote').textContent = '';
+    $('recStatus').textContent = 'عدّلي أي كلمة سمعها غلط، وبعدين دوسي «قيّمني».';
+    $('recStatus').className = 'status';
+  }
+
   function onFinish() {
     if (!attemptText.trim()) return;
     if (recState === 'listening' && rec) {
       finishing = true;
-      try { rec.stop(); } catch (e) { finishing = false; scoreAttempt(); }
+      try { rec.stop(); } catch (e) { finishing = false; presentAttempt(); }
       return;
     }
-    scoreAttempt();
+    presentAttempt();
+  }
+
+  function gradeNow() {
+    const cur = currentWord();
+    if (!cur) return;
+    const heard = $('heardText').textContent.trim();
+    if (!heard) return;
+    $('heardText').setAttribute('contenteditable', 'false');
+    $('heardText').classList.remove('editing');
+    $('gradeRow').classList.add('hidden');
+    $('recStatus').textContent = '';
+    const res = compare(cur.word.en, heard);
+    lastResult = res;
+    showResult(res, heard);
   }
 
   // Test hook: lets the page be exercised without a microphone.
@@ -1046,6 +1089,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     get current() { return currentWord(); },
     get attempt() { return { text: attemptText, state: recState }; },
     finish() { onFinish(); },
+    grade() { gradeNow(); },
     freeHeard(text) { freeText = text; paintFree(); },
     retry() { retryAttempt(); },
     speak() { speakSentence(); },
@@ -1079,35 +1123,14 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     showHeard();
     paintRec();
     $('resultCard').classList.add('hidden');
+    $('gradeRow').classList.add('hidden');
+    $('heardText').setAttribute('contenteditable', 'false');
+    $('heardText').classList.remove('editing');
     $('recStatus').textContent = 'امسحت اللي قلته. ابدأي من جديد.';
     $('recStatus').className = 'status';
   }
 
-  $('editHeardBtn').addEventListener('click', () => {
-    const box = $('heardText');
-    box.setAttribute('contenteditable', 'true');
-    box.style.border = '1px dashed var(--purple)';
-    box.style.borderRadius = '8px';
-    box.style.padding = '8px';
-    box.focus();
-    $('rescoreBtn').classList.remove('hidden');
-    $('recStatus').textContent = 'عدّلي الكلام اللي مكتوب، وبعدين دوسي «قيّمي الكلام المعدّل».';
-    $('recStatus').className = 'status';
-  });
-
-  $('rescoreBtn').addEventListener('click', () => {
-    const cur = currentWord();
-    if (!cur) return;
-    const heard = $('heardText').textContent.trim();
-    if (!heard) return;
-    const res = compare(cur.word.en, heard);
-    lastResult = res;
-    showResult(res, heard, true);
-    $('heardText').setAttribute('contenteditable', 'false');
-    $('rescoreBtn').classList.add('hidden');
-    $('recStatus').textContent = 'اتقيّم على الكلام اللي عدلتيه.';
-    $('recStatus').className = 'status';
-  });
+  $('gradeBtn').addEventListener('click', gradeNow);
 
   $('retryBtn').addEventListener('click', retryAttempt);
   $('recBtn').addEventListener('click', onRecButton);
