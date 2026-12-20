@@ -107,7 +107,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <path d="M24 33v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
     </svg>
     <h1>اتكلم إنجليزي</h1>
-    <span class="build" id="buildStamp">نسخة 9</span>
+    <span class="build" id="buildStamp">نسخة 10</span>
   </header>
 
   <p class="hello" id="hello" dir="ltr"></p>
@@ -731,12 +731,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   function paintHello() {
     const el = $('hello');
     if (!el) return;
-    const h = new Date().getHours();
-    let hi;
-    if (h >= 5 && h < 12) hi = 'Good morning, Rana.';
-    else if (h >= 12 && h < 17) hi = 'Good afternoon, Rana.';
-    else if (h >= 17 && h < 23) hi = 'Good evening, Rana.';
-    else hi = 'Still up, Rana?';
+    const hi = 'Hello Rana';
     let last = -1;
     try { last = Number(localStorage.getItem('speak-en.hello.v2')); } catch (e) { last = -1; }
     let pick = Math.floor(Math.random() * HELLO.length);
