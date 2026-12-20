@@ -85,11 +85,11 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 .free-num{font-size:24px;font-weight:800}
 .free-lbl{font-size:12px;color:var(--ink2);margin-top:2px}
 .build{font-size:11px;color:var(--ink2);border:1px solid var(--hair);border-radius:999px;padding:2px 8px;margin-inline-start:8px;vertical-align:middle}
-.corr{border:1px solid var(--hair);border-radius:12px;padding:12px;margin-bottom:10px}
-.corr .ctx{font-size:16px;line-height:1.7;direction:ltr;text-align:left}
-.corr .bad{background:#fdeaea;color:#a32121;border-radius:4px;padding:0 3px}
-.corr .fix{font-size:15px;margin-top:6px;direction:ltr;text-align:left;color:#2f7d5f;font-weight:700}
-.corr .why{font-size:13px;color:var(--ink2);margin-top:4px}
+#freeEdit{width:100%;font-size:19px;line-height:1.9;padding:14px;border:1px solid var(--hair);border-radius:14px;direction:ltr;text-align:left}
+.freeview{font-size:19px;line-height:2.2;padding:14px;border:1px solid var(--hair);border-radius:14px;background:#fff}
+.freeview .wrong{display:block;color:#c22b2b;font-weight:700}
+.freeview .right{display:block;color:#1f8a52;font-weight:800}
+.freeview .pair{display:inline-flex;flex-direction:column;align-items:flex-start;vertical-align:bottom;margin:0 6px}
 </style>
 </head>
 <body>
@@ -102,7 +102,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <path d="M24 33v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
     </svg>
     <h1>اتكلم إنجليزي</h1>
-    <span class="build" id="buildStamp">نسخة 4</span>
+    <span class="build" id="buildStamp">نسخة 5</span>
   </header>
 
   <div class="tabs" role="tablist">
@@ -189,39 +189,19 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 
   <section id="free" class="hidden">
     <h2>كلام حر</h2>
-    <p class="fine">دوسي مرة واتكلمي في أي حاجة تحبيها، بالراحتك. لما تخلصي دوسي تاني، وهتلاقي كل اللي قلته مكتوب.</p>
-    <div class="note hidden" id="freeUnsupported"></div>
+    <p class="fine">دوسي مرة، اتكلمي براحتك، ودوسي تاني لما تخلصي.</p>
     <div class="row" style="margin-top:10px">
       <button class="primary" id="freeBtn" type="button">🎤 ابدأي الكلام</button>
     </div>
     <p class="status" id="freeStatus"></p>
+    <div class="note hidden" id="freeUnsupported"></div>
+
     <div id="freeOut" class="hidden">
-      <div class="free-stats">
-        <div class="free-box"><div class="free-num" id="freeWords">0</div><div class="free-lbl">كلمة</div></div>
-        <div class="free-box"><div class="free-num" id="freeFill">0</div><div class="free-lbl">كلمة حشو</div></div>
-        <div class="free-box"><div class="free-num" id="freeOdd">0</div><div class="free-lbl">كلمة مش واضحة</div></div>
-      </div>
-      <h3 class="prog-h">اللي سمعته</h3>
-      <div id="freeText" dir="ltr" class="lyrics"></div>
-      <div id="freeFillBox" class="hidden">
-        <p class="fine">كلمات الحشو اللي بتتكرر:</p>
-        <div id="freeFillList"></div>
-      </div>
-      <div id="freeOddBox" class="hidden">
-        <p class="fine">كلمات طلعت مش واضحة، غالبًا التعرف سمعها غلط:</p>
-        <div id="freeOddList"></div>
-      </div>
-      <p class="fine" id="freeNote"></p>
-      <h3 class="prog-h">النص زي ما سمعته — عدّليه لو فيه كلمة غلط</h3>
-      <textarea id="freeEdit" dir="ltr" rows="5" style="width:100%;font-size:16px;line-height:1.7;padding:12px;border:1px solid var(--hair);border-radius:12px"></textarea>
+      <textarea id="freeEdit" dir="ltr" rows="6"></textarea>
+      <div id="freeView" class="freeview hidden" dir="ltr"></div>
       <div class="row" style="margin-top:10px">
         <button class="primary" id="freeCheckBtn" type="button">صحّحي الإنجليزي</button>
-      </div>
-      <p class="status" id="freeCheckStatus"></p>
-      <div id="freeCorr" class="hidden">
-        <h3 class="prog-h">التصحيح</h3>
-        <div id="freeCorrList"></div>
-        <p class="fine" id="freeCorrNote"></p>
+        <button class="ghost hidden" id="freeBackBtn" type="button">عدّلي النص</button>
       </div>
     </div>
   </section>
@@ -272,6 +252,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  const show = (el, yes) => { if (el) el.classList.toggle('hidden', !yes); };
   const KEY = 'speak-en.words.v1';
 
   // Her own vocabulary, collected from our chats: words she asked about, the ones
@@ -1168,65 +1149,13 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     const text = freeText.trim();
     $('freeOut').classList.toggle('hidden', !text);
     if (!text) return;
-    const words = text.split(/\s+/).filter(Boolean);
-    const lower = text.toLowerCase();
-    let fillerCount = 0;
-    const fillerHits = {};
-    FILLER_PHRASES.forEach((p) => {
-      const n = (lower.match(new RegExp('\\b' + p + '\\b', 'g')) || []).length;
-      if (n) { fillerHits[p] = n; fillerCount += n; }
-    });
-    words.forEach((w) => {
-      const k = w.toLowerCase().replace(/[^a-z']/g, '');
-      if (FILLERS.includes(k)) { fillerHits[k] = (fillerHits[k] || 0) + 1; fillerCount++; }
-    });
-    // A word with no vowel, or a lone letter that is not "a" or "I", is almost always a mishear.
-    const odd = {};
-    words.forEach((w) => {
-      const k = w.toLowerCase().replace(/[^a-z']/g, '');
-      if (!k) return;
-      if (k.length === 1 && k !== 'a' && k !== 'i') odd[k] = (odd[k] || 0) + 1;
-      else if (k.length >= 3 && !/[aeiouy]/.test(k)) odd[k] = (odd[k] || 0) + 1;
-    });
-    $('freeWords').textContent = words.length;
-    $('freeFill').textContent = fillerCount;
-    $('freeOdd').textContent = Object.values(odd).reduce((a, b) => a + b, 0);
-
-    const box = $('freeText');
-    box.innerHTML = '';
-    text.split(/(?<=[.!?])\s+/).forEach((sentence) => {
-      const el = document.createElement('span');
-      el.className = 'sent';
-      el.textContent = sentence;
-      el.addEventListener('click', () => el.classList.toggle('on'));
-      box.append(el);
-    });
-
-    const fillList = $('freeFillList');
-    fillList.innerHTML = '';
-    const fills = Object.entries(fillerHits).sort((a, b) => b[1] - a[1]);
-    $('freeFillBox').classList.toggle('hidden', !fills.length);
-    fills.forEach(([w, n]) => {
-      const c = document.createElement('span');
-      c.className = 'chip extra';
-      c.textContent = w + ' ×' + n;
-      fillList.append(c);
-    });
-
-    const oddList = $('freeOddList');
-    oddList.innerHTML = '';
-    const odds = Object.entries(odd).sort((a, b) => b[1] - a[1]).slice(0, 12);
-    $('freeOddBox').classList.toggle('hidden', !odds.length);
-    odds.forEach(([w, n]) => {
-      const c = document.createElement('span');
-      c.className = 'chip miss';
-      c.textContent = w + (n > 1 ? ' ×' + n : '');
-      oddList.append(c);
-    });
-
-    if (!$('freeEdit').value.trim() || $('freeEdit').value.trim() === lastFreeText) $('freeEdit').value = text;
+    const edit = $('freeEdit');
+    if (!edit.value.trim() || edit.value.trim() === lastFreeText) edit.value = text;
     lastFreeText = text;
-    $('freeNote').textContent = 'التطبيق مش بيصحح الجرامر. لو جملة في النص شكلها غلط، دي غالبًا كلمة التعرف سمعها غلط — دوسي عليها تشوفيها، أو اعملي محاولة تانية. تصحيح الجرامر بوصلك مني في الشات.';
+    show($('freeView'), false);
+    show($('freeEdit'), true);
+    show($('freeCheckBtn'), true);
+    show($('freeBackBtn'), false);
   }
 
   // ---------- grammar and spelling check ----------
@@ -1264,11 +1193,8 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 
   async function runCorrection() {
     const text = $('freeEdit').value.trim();
-    const status = $('freeCheckStatus');
-    const list = $('freeCorrList');
-    list.innerHTML = '';
-    $('freeCorr').classList.add('hidden');
-    if (!text) { status.textContent = 'مفيش كلام أصلحه.'; status.className = 'status err'; return; }
+    const status = $('freeCheckStatus') || $('freeStatus');
+    if (!text) return;
     status.textContent = 'بصصح…';
     status.className = 'status';
     const chunks = chunkText(text, 1400);
@@ -1280,43 +1206,44 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
         if (i < chunks.length - 1) await new Promise((r) => setTimeout(r, 1200));
       }
     } catch (e) {
-      status.textContent = 'التصحيح مش راضي يشتغل دلوقتي (' + ((e && e.message) || 'خطأ') + '). جرّبي تاني بعد شوية.';
+      status.textContent = 'التصحيح مش راضي يشتغل دلوقتي. جرّبي تاني بعد شوية.';
       status.className = 'status err';
       return;
     }
-    status.textContent = '';
-    if (!found.length) {
-      status.textContent = 'مفيش أخطاء إملاء أو قواعد ظاهرة في الكلام ده.';
-      status.className = 'status';
-      return;
-    }
-    found.forEach(({ chunk, m }) => {
-      const card = document.createElement('div');
-      card.className = 'corr';
-      const start = Math.max(0, m.offset - 60);
-      const before = chunk.slice(start, m.offset);
-      const bad = chunk.slice(m.offset, m.offset + m.length);
-      const after = chunk.slice(m.offset + m.length, m.offset + m.length + 60);
-      const ctx = document.createElement('div');
-      ctx.className = 'ctx';
-      if (start > 0) ctx.append('…' + before);
-      else ctx.append(before);
-      const b = document.createElement('span');
-      b.className = 'bad';
-      b.textContent = bad;
-      ctx.append(b, after + (m.offset + m.length + 60 < chunk.length ? '…' : ''));
-      const fix = document.createElement('div');
-      fix.className = 'fix';
-      const rep = (m.replacements || []).slice(0, 2).map((r) => r.value);
-      fix.textContent = rep.length ? ('الأصح: ' + rep.join(' / ')) : 'شيل الكلمة دي';
-      const why = document.createElement('div');
-      why.className = 'why';
-      why.textContent = ltLabel(m) + (rep.length ? '' : ' — مفيش بديل مقترح');
-      card.append(ctx, fix, why);
-      list.append(card);
+    status.textContent = found.length ? '' : 'مفيش أخطاء إملاء أو قواعد ظاهرة.';
+    status.className = 'status';
+
+    // One text: her words, with the wrong piece in red and the right one in green under it.
+    const view = $('freeView');
+    view.innerHTML = '';
+    chunks.forEach((chunk) => {
+      const ms = found.filter((f) => f.chunk === chunk).map((f) => f.m).sort((a, b) => a.offset - b.offset);
+      let pos = 0;
+      const p = document.createElement('div');
+      ms.forEach((m) => {
+        if (m.offset < pos) return;
+        p.append(document.createTextNode(chunk.slice(pos, m.offset)));
+        const wrong = document.createElement('span');
+        wrong.className = 'wrong';
+        wrong.textContent = chunk.slice(m.offset, m.offset + m.length);
+        const right = document.createElement('span');
+        right.className = 'right';
+        const rep = (m.replacements || []).slice(0, 1).map((r) => r.value);
+        right.textContent = rep.length ? rep[0] : '';
+        const pair = document.createElement('span');
+        pair.className = 'pair';
+        pair.append(wrong);
+        if (rep.length) pair.append(right);
+        p.append(pair);
+        pos = m.offset + m.length;
+      });
+      p.append(document.createTextNode(chunk.slice(pos)));
+      view.append(p);
     });
-    $('freeCorrNote').textContent = 'التصحيح ده للإملاء والقواعد بس. مش بيحكم على اللكنة ومش عارف انتي قصدك إيه، فلو الاقتراح مش مناسب سيبيه.';
-    $('freeCorr').classList.remove('hidden');
+    show($('freeEdit'), false);
+    show($('freeView'), true);
+    show($('freeCheckBtn'), false);
+    show($('freeBackBtn'), true);
   }
 
   function setTab(name) {
@@ -1333,6 +1260,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   $('tabProgress').addEventListener('click', () => setTab('progress'));
   document.querySelector('#free #freeBtn').addEventListener('click', () => { if (freeOn) freeStop(); else freeStart(); });
   $('freeCheckBtn').addEventListener('click', runCorrection);
+  $('freeBackBtn').addEventListener('click', () => { show($('freeView'), false); show($('freeEdit'), true); show($('freeCheckBtn'), true); show($('freeBackBtn'), false); });
 
   $('againBtn').addEventListener('click', () => { queue = []; buildQueue(); renderDrill(); });
   $('freePracticeBtn').addEventListener('click', () => {
