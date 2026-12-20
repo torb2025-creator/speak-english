@@ -104,7 +104,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       <path d="M24 33v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
     </svg>
     <h1>اتكلم إنجليزي</h1>
-    <span class="build" id="buildStamp">نسخة 6</span>
+    <span class="build" id="buildStamp">نسخة 7</span>
   </header>
 
   <div class="tabs" role="tablist">
@@ -715,8 +715,9 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     const en = voices.filter((v) => /^en(-|_)?/i.test(v.lang || ''));
     return en.find((v) => /^en[-_]US/i.test(v.lang)) || en[0] || null;
   }
-  function speakSentence() {
-    const text = ($('targetEn').textContent || '').trim();
+  let speakAudio = null;
+
+  function speechFallback(text) {
     if (!synth || !text) return;
     try {
       synth.cancel();
@@ -729,6 +730,29 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       synth.speak(u);
     } catch (e) { /* nothing to do */ }
   }
+
+  // Her recording first: one small file, fetched only when she taps.
+  // If it is missing or will not play, the phone's own voice takes over.
+  function speakSentence() {
+    const cur = currentWord();
+    const id = cur && cur.word ? cur.word.id : '';
+    const text = ($('targetEn').textContent || '').trim();
+    if (!text) return;
+    if (speakAudio) { try { speakAudio.pause(); } catch (e) {} speakAudio = null; }
+    if (id && /^[wd]\d+$/.test(id)) {
+      try {
+        const a = new Audio('/speak-english/audio/' + id + '.mp3');
+        a.preload = 'none';
+        speakAudio = a;
+        a.onerror = () => speechFallback(text);
+        const p = a.play();
+        if (p && p.catch) p.catch(() => speechFallback(text));
+        return;
+      } catch (e) { /* fall through to the phone voice */ }
+    }
+    speechFallback(text);
+  }
+
   function initSpeak() {
     const btn = $('speakBtn');
     if (!btn) return;
