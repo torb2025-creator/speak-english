@@ -85,6 +85,11 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
 .free-num{font-size:24px;font-weight:800}
 .free-lbl{font-size:12px;color:var(--ink2);margin-top:2px}
 .build{font-size:11px;color:var(--ink2);border:1px solid var(--hair);border-radius:999px;padding:2px 8px;margin-inline-start:8px;vertical-align:middle}
+.corr{border:1px solid var(--hair);border-radius:12px;padding:12px;margin-bottom:10px}
+.corr .ctx{font-size:16px;line-height:1.7;direction:ltr;text-align:left}
+.corr .bad{background:#fdeaea;color:#a32121;border-radius:4px;padding:0 3px}
+.corr .fix{font-size:15px;margin-top:6px;direction:ltr;text-align:left;color:#2f7d5f;font-weight:700}
+.corr .why{font-size:13px;color:var(--ink2);margin-top:4px}
 </style>
 </head>
 <body>
@@ -159,7 +164,11 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
         <div class="fine">الجملة الصح</div>
         <div class="en-target" id="targetEn"></div>
         <div class="fine" style="margin-top:14px">اللي اتسمع منك</div>
-        <div class="heard" id="heardText"></div>
+        <div class="heard" id="heardText" dir="ltr"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="ghost" id="editHeardBtn" type="button">عدّلي اللي اتسمع</button>
+          <button class="ghost hidden" id="rescoreBtn" type="button">قيّمي الكلام المعدّل</button>
+        </div>
         <div class="score" id="scoreText"></div>
         <div class="bar"><span id="scoreBar"></span></div>
         <div id="missedBox"></div>
@@ -203,6 +212,17 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
         <div id="freeOddList"></div>
       </div>
       <p class="fine" id="freeNote"></p>
+      <h3 class="prog-h">النص زي ما سمعته — عدّليه لو فيه كلمة غلط</h3>
+      <textarea id="freeEdit" dir="ltr" rows="5" style="width:100%;font-size:16px;line-height:1.7;padding:12px;border:1px solid var(--hair);border-radius:12px"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="freeCheckBtn" type="button">صحّحي الإنجليزي</button>
+      </div>
+      <p class="status" id="freeCheckStatus"></p>
+      <div id="freeCorr" class="hidden">
+        <h3 class="prog-h">التصحيح</h3>
+        <div id="freeCorrList"></div>
+        <p class="fine" id="freeCorrNote"></p>
+      </div>
     </div>
   </section>
 
@@ -703,7 +723,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     }
   }
 
-  function showResult(res, heard) {
+  function showResult(res, heard, isEdit) {
     const cur = currentWord();
     const w = cur.word;
     $('targetEn').textContent = w.en;
@@ -745,7 +765,13 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       ? 'كل الكلمات اتقالت صح.'
       : 'ركزي على الكلمات الحمرا. التطبيق بيقارن الكلمات، مش بيحكم على اللكنة.';
 
-    recordAttempt(w, res.score);
+    if (isEdit && stats[w.id]) {
+      stats[w.id].last = res.score;
+      stats[w.id].best = Math.max(stats[w.id].best || 0, res.score);
+      saveStats();
+    } else {
+      recordAttempt(w, res.score);
+    }
     renderWords();
     renderProgress();
   }
@@ -961,6 +987,32 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     $('recStatus').className = 'status';
   }
 
+  $('editHeardBtn').addEventListener('click', () => {
+    const box = $('heardText');
+    box.setAttribute('contenteditable', 'true');
+    box.style.border = '1px dashed var(--purple)';
+    box.style.borderRadius = '8px';
+    box.style.padding = '8px';
+    box.focus();
+    $('rescoreBtn').classList.remove('hidden');
+    $('recStatus').textContent = 'عدّلي الكلام اللي مكتوب، وبعدين دوسي «قيّمي الكلام المعدّل».';
+    $('recStatus').className = 'status';
+  });
+
+  $('rescoreBtn').addEventListener('click', () => {
+    const cur = currentWord();
+    if (!cur) return;
+    const heard = $('heardText').textContent.trim();
+    if (!heard) return;
+    const res = compare(cur.word.en, heard);
+    lastResult = res;
+    showResult(res, heard, true);
+    $('heardText').setAttribute('contenteditable', 'false');
+    $('rescoreBtn').classList.add('hidden');
+    $('recStatus').textContent = 'اتقيّم على الكلام اللي عدلتيه.';
+    $('recStatus').className = 'status';
+  });
+
   $('retryBtn').addEventListener('click', retryAttempt);
   $('recBtn').addEventListener('click', onRecButton);
   $('finishBtn').addEventListener('click', onFinish);
@@ -996,6 +1048,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   let freeOn = false;
   let freeText = '';
   let freeWatch = 0;
+  let lastFreeText = '';
 
   function freeStatus(msg, bad) {
     $('freeStatus').textContent = msg;
@@ -1171,7 +1224,99 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
       oddList.append(c);
     });
 
+    if (!$('freeEdit').value.trim() || $('freeEdit').value.trim() === lastFreeText) $('freeEdit').value = text;
+    lastFreeText = text;
     $('freeNote').textContent = 'التطبيق مش بيصحح الجرامر. لو جملة في النص شكلها غلط، دي غالبًا كلمة التعرف سمعها غلط — دوسي عليها تشوفيها، أو اعملي محاولة تانية. تصحيح الجرامر بوصلك مني في الشات.';
+  }
+
+  // ---------- grammar and spelling check ----------
+  // LanguageTool's public endpoint: no key, CORS open, one paragraph per request.
+  const LT_URL = 'https://api.languagetool.org/v2/check';
+  const LT_LABEL = {
+    'Possible Typo': 'إملاء', 'Typo': 'إملاء', 'spelling': 'إملاء',
+    'Grammar': 'قواعد', 'Punctuation': 'ترقيم', 'Capitalization': 'حروف كبيرة',
+    'Style': 'أسلوب', 'Redundancy': 'تكرار', 'Usage': 'استخدام', 'Semantics': 'معنى'
+  };
+  const ltLabel = (m) => {
+    const cat = m && m.rule && m.rule.category && m.rule.category.name;
+    return LT_LABEL[cat] || LT_LABEL[(m && m.rule && m.rule.id) || ''] || 'اقتراح';
+  };
+
+  function chunkText(text, max) {
+    const parts = [];
+    let cur = '';
+    text.split(/(?<=[.!?])\s+/).forEach((sent) => {
+      if ((cur + ' ' + sent).trim().length > max && cur) { parts.push(cur.trim()); cur = sent; }
+      else cur = (cur + ' ' + sent).trim();
+    });
+    if (cur.trim()) parts.push(cur.trim());
+    return parts.length ? parts : [text];
+  }
+
+  async function ltCheck(text) {
+    const body = new URLSearchParams();
+    body.set('text', text);
+    body.set('language', 'en-US');
+    const res = await fetch(LT_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }
+
+  async function runCorrection() {
+    const text = $('freeEdit').value.trim();
+    const status = $('freeCheckStatus');
+    const list = $('freeCorrList');
+    list.innerHTML = '';
+    $('freeCorr').classList.add('hidden');
+    if (!text) { status.textContent = 'مفيش كلام أصلحه.'; status.className = 'status err'; return; }
+    status.textContent = 'بصصح…';
+    status.className = 'status';
+    const chunks = chunkText(text, 1400);
+    const found = [];
+    try {
+      for (let i = 0; i < chunks.length; i++) {
+        const data = await ltCheck(chunks[i]);
+        (data.matches || []).forEach((m) => found.push({ chunk: chunks[i], m }));
+        if (i < chunks.length - 1) await new Promise((r) => setTimeout(r, 1200));
+      }
+    } catch (e) {
+      status.textContent = 'التصحيح مش راضي يشتغل دلوقتي (' + ((e && e.message) || 'خطأ') + '). جرّبي تاني بعد شوية.';
+      status.className = 'status err';
+      return;
+    }
+    status.textContent = '';
+    if (!found.length) {
+      status.textContent = 'مفيش أخطاء إملاء أو قواعد ظاهرة في الكلام ده.';
+      status.className = 'status';
+      return;
+    }
+    found.forEach(({ chunk, m }) => {
+      const card = document.createElement('div');
+      card.className = 'corr';
+      const start = Math.max(0, m.offset - 60);
+      const before = chunk.slice(start, m.offset);
+      const bad = chunk.slice(m.offset, m.offset + m.length);
+      const after = chunk.slice(m.offset + m.length, m.offset + m.length + 60);
+      const ctx = document.createElement('div');
+      ctx.className = 'ctx';
+      if (start > 0) ctx.append('…' + before);
+      else ctx.append(before);
+      const b = document.createElement('span');
+      b.className = 'bad';
+      b.textContent = bad;
+      ctx.append(b, after + (m.offset + m.length + 60 < chunk.length ? '…' : ''));
+      const fix = document.createElement('div');
+      fix.className = 'fix';
+      const rep = (m.replacements || []).slice(0, 2).map((r) => r.value);
+      fix.textContent = rep.length ? ('الأصح: ' + rep.join(' / ')) : 'شيل الكلمة دي';
+      const why = document.createElement('div');
+      why.className = 'why';
+      why.textContent = ltLabel(m) + (rep.length ? '' : ' — مفيش بديل مقترح');
+      card.append(ctx, fix, why);
+      list.append(card);
+    });
+    $('freeCorrNote').textContent = 'التصحيح ده للإملاء والقواعد بس. مش بيحكم على اللكنة ومش عارف انتي قصدك إيه، فلو الاقتراح مش مناسب سيبيه.';
+    $('freeCorr').classList.remove('hidden');
   }
 
   function setTab(name) {
@@ -1187,6 +1332,7 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   $('tabFree').addEventListener('click', () => setTab('free'));
   $('tabProgress').addEventListener('click', () => setTab('progress'));
   document.querySelector('#free #freeBtn').addEventListener('click', () => { if (freeOn) freeStop(); else freeStart(); });
+  $('freeCheckBtn').addEventListener('click', runCorrection);
 
   $('againBtn').addEventListener('click', () => { queue = []; buildQueue(); renderDrill(); });
   $('freePracticeBtn').addEventListener('click', () => {
