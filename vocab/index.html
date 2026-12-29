@@ -1,1 +1,176 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>المفردات</title></head><body>قيد الإنشاء</body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6C3FB5">
+<title>المفردات — اتكلم إنجليزي</title>
+<style>
+:root{--ink:#251f21;--ink2:#585254;--ink4:#a9a5a6;--hair:#eae9ea;--purple:#6C3FB5;--purple-soft:#f2ecfb;--green:#2f7d63;--red:#c62a36;--soft:#f6f3f2;--yellow:#f8d477;--pink:#f6c6d8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#fff;color:var(--ink);font-family:"Noto Naskh Arabic","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:17px;-webkit-text-size-adjust:100%}
+body{padding-bottom:84px}
+.wrap{max-width:640px;margin:0 auto;padding:16px 16px 24px}
+header{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+h1{font-size:21px;line-height:1.3;margin:0;flex:1}
+.count{font-size:12px;color:var(--ink2);border:1px solid var(--hair);border-radius:999px;padding:2px 9px}
+.back{background:none;border:0;font:inherit;font-size:15px;color:var(--purple);cursor:pointer;padding:8px 0;min-height:44px}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--hair);margin-bottom:16px;overflow-x:auto}
+.tab{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0;min-height:46px;font:inherit;font-size:16px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);font-weight:700;border-bottom-color:var(--purple)}
+.search{width:100%;min-height:46px;border:1px solid var(--hair);border-radius:12px;padding:10px 12px;font:inherit;background:#fff;margin-bottom:12px}
+.search:focus{outline:2px solid var(--purple-soft);border-color:var(--purple)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px}
+.chip-btn{white-space:nowrap;border:1px solid var(--hair);background:#fff;color:var(--ink2);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;min-height:38px;cursor:pointer}
+.chip-btn[aria-current="true"]{background:var(--purple);border-color:var(--purple);color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{border:1px solid var(--hair);border-radius:16px;overflow:hidden;background:#fff;text-align:center;cursor:pointer;padding:0;font:inherit;color:inherit;display:flex;flex-direction:column}
+.tile .thumb{aspect-ratio:1/1;background:var(--soft);display:block;width:100%;background-size:cover;background-position:center}
+.tile .tw{font-weight:700;font-size:15px;margin:8px 6px 0;direction:ltr;word-break:break-word}
+.tile .ta{font-size:13px;color:var(--ink2);margin:2px 6px 10px;word-break:break-word}
+.empty{border:1px dashed var(--hair);border-radius:16px;padding:26px 18px;text-align:center;color:var(--ink2)}
+.empty b{display:block;color:var(--ink);margin-bottom:6px;font-size:17px}
+.note{background:var(--soft);border-radius:14px;padding:14px;color:var(--ink2);font-size:15px;line-height:1.6}
+label{display:block;font-size:14px;color:var(--ink2);margin:14px 0 6px}
+input[type=text],textarea,select{width:100%;border:1px solid var(--hair);border-radius:12px;padding:12px;font:inherit;background:#fff}
+input[type=text]:focus,textarea:focus,select:focus{outline:2px solid var(--purple-soft);border-color:var(--purple)}
+textarea{min-height:74px;resize:vertical}
+button.primary{background:var(--purple);color:#fff;border:0;border-radius:14px;min-height:50px;padding:12px 20px;font:inherit;font-size:16px;font-weight:700;cursor:pointer;width:100%}
+button.primary[disabled]{opacity:.55}
+button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);border-radius:14px;min-height:48px;padding:10px 18px;font:inherit;font-size:15px;cursor:pointer}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 120px}
+/* card */
+.card{position:fixed;inset:0;background:#fff;z-index:30;overflow-y:auto;-webkit-overflow-scrolling:touch;display:none}
+.card.open{display:block}
+.card-inner{max-width:640px;margin:0 auto;padding:12px 16px 40px}
+.card-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.card-art{width:100%;aspect-ratio:1/1;border-radius:20px;background:var(--purple-soft);background-size:cover;background-position:center;position:relative;overflow:hidden}
+.card-art.loading::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#f4effc 30%,#fff 50%,#f4effc 70%);background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
+.art-note{position:absolute;inset:auto 0 0 0;background:rgba(255,255,255,.92);font-size:12px;color:var(--ink2);padding:6px 10px;text-align:center}
+.hw{font-size:34px;font-weight:700;line-height:1.2;margin:14px 0 2px;direction:ltr;text-align:right;word-break:break-word}
+.pos{font-size:13px;color:var(--purple);background:var(--purple-soft);border-radius:999px;padding:2px 10px;display:inline-block}
+.ipa{font-size:16px;color:var(--ink2);direction:ltr;text-align:right;margin-top:6px}
+.guide{font-size:15px;color:var(--ink2);direction:ltr;text-align:right}
+.arw{font-size:24px;font-weight:700;margin:10px 0;color:var(--ink)}
+.def{font-size:16px;line-height:1.6;margin:10px 0;direction:ltr;text-align:left;color:var(--ink)}
+.sec{border-top:1px solid var(--hair);margin-top:16px;padding-top:12px}
+.sec h3{font-size:14px;color:var(--ink2);margin:0 0 8px;font-weight:700}
+.ex{direction:ltr;text-align:left;font-size:15px;line-height:1.65;margin:0 0 8px;padding-inline-start:14px;border-inline-start:3px solid var(--purple-soft)}
+.cols{display:flex;flex-wrap:wrap;gap:8px}
+.pill{background:var(--soft);border-radius:999px;padding:6px 12px;font-size:14px;direction:ltr}
+.pill.syn{background:var(--purple-soft);color:#4a2a80}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.act{border:1px solid var(--hair);background:#fff;border-radius:14px;min-height:64px;font:inherit;font-size:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--ink)}
+.act .ic{font-size:20px;line-height:1}
+.act[aria-pressed="true"]{border-color:var(--purple);background:var(--purple-soft);color:#4a2a80;font-weight:700}
+.mini{font-size:13px;color:var(--ink2);margin-top:10px;line-height:1.6}
+.toast{position:fixed;inset-inline:16px;bottom:96px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 16px;font-size:15px;z-index:60;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;max-width:608px;margin:0 auto}
+.toast.show{opacity:1;transform:none}
+.fab{position:fixed;inset-inline-end:18px;bottom:20px;background:var(--purple);color:#fff;border:0;border-radius:999px;height:56px;padding:0 22px;font:inherit;font-size:16px;font-weight:700;box-shadow:0 8px 22px rgba(108,63,181,.32);cursor:pointer;z-index:20}
+.hidden{display:none!important}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-inline-end:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.typerow{display:flex;gap:8px;margin-bottom:6px}
+.typerow .chip-btn{flex:1;text-align:center}
+.collist{display:flex;flex-direction:column;gap:10px}
+.colitem{display:flex;align-items:center;gap:10px;border:1px solid var(--hair);border-radius:14px;padding:12px;background:#fff;cursor:pointer;font:inherit;text-align:right;color:inherit}
+.colitem .cn{flex:1;font-weight:700}
+.colitem .cc{font-size:13px;color:var(--ink2)}
+.delbtn{background:none;border:0;color:var(--red);font:inherit;font-size:14px;cursor:pointer;padding:6px 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">المفردات</h1>
+    <span class="count" id="count">0</span>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tabMine" aria-selected="true">كلماتي</button>
+    <button class="tab" role="tab" id="tabAdd" aria-selected="false">+ كلمة</button>
+    <button class="tab" role="tab" id="tabCols" aria-selected="false">المجموعات</button>
+  </div>
+
+  <section id="viewMine">
+    <input class="search" id="q" type="text" placeholder="دوّري على كلمة أو معنى…" autocomplete="off">
+    <div class="chips" id="filters"></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty hidden" id="emptyBox">
+      <b>لسه مفيش كلمات هنا</b>
+      اضغطي «+ كلمة» واكتبي أي كلمة شوفتيها في فيلم أو كتاب أو في الشغل.
+    </div>
+  </section>
+
+  <section id="viewAdd" class="hidden">
+    <div class="typerow" id="typeRow">
+      <button class="chip-btn" type="button" data-type="word" aria-current="true">كلمة</button>
+      <button class="chip-btn" type="button" data-type="phrase">تعبير</button>
+      <button class="chip-btn" type="button" data-type="sentence">جملة</button>
+      <button class="chip-btn" type="button" data-type="note">ملاحظة</button>
+    </div>
+    <label for="wInput">الكلمة أو التعبير</label>
+    <input id="wInput" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="whisper">
+    <label for="noteInput">ملاحظتك (اختياري)</label>
+    <textarea id="noteInput" placeholder="فين شوفتيها؟ جملة من حياتك؟"></textarea>
+    <label for="colSelect">المجموعة</label>
+    <select id="colSelect"></select>
+    <label for="catInput">تصنيفات (اختياري، افصلي بفاصلة)</label>
+    <input id="catInput" type="text" placeholder="شغل، سفر">
+    <button class="primary" id="addBtn" style="margin-top:18px">اعملي الكارت</button>
+    <div class="mini" id="addHint">الكارت بيتبني لوحده: الترجمة، التعريف، النطق، أمثلة، وصورة كرتونية. أول مرة بس بتاخد ثواني، وبعد كده بتتخزّن على تليفونك ومش بتتحمّل تاني.</div>
+  </section>
+
+  <section id="viewCols" class="hidden">
+    <div class="collist" id="colList"></div>
+    <label for="newCol">مجموعة جديدة</label>
+    <div class="row">
+      <input id="newCol" type="text" placeholder="اسم المجموعة">
+      <button class="ghost" id="newColBtn" type="button">ضيفي</button>
+    </div>
+    <div class="mini">المجموعة زي الفصل: «قاموسي»، «الشغل»، «السفر»… والتصنيف جوّه الكارت بيفرّق أكتر.</div>
+  </section>
+</div>
+
+<button class="fab" id="fab" type="button">+ كلمة</button>
+
+<div class="card" id="card" role="dialog" aria-modal="true">
+  <div class="card-inner">
+    <div class="card-top">
+      <button class="back" id="cardClose" type="button">✕ إغلاق</button>
+      <span style="flex:1"></span>
+      <button class="back" id="cardFlip" type="button">اقلب الكارت</button>
+      <button class="back" id="cardEdit" type="button">تعديل</button>
+      <button class="delbtn" id="cardDel" type="button">حذف</button>
+    </div>
+    <div class="card-art" id="cardArt"><div class="art-note hidden" id="artNote"></div></div>
+    <div class="hw" id="cardWord"></div>
+    <div><span class="pos" id="cardPos"></span></div>
+    <div class="ipa" id="cardIpa"></div>
+    <div class="guide" id="cardGuide"></div>
+    <div class="arw" id="cardAr"></div>
+    <div class="acts" id="cardActs">
+      <button class="act" id="actListen" type="button"><span class="ic">🔊</span>استمع</button>
+      <button class="act" id="actRepeat" type="button"><span class="ic">🐢</span>كرّري</button>
+      <button class="act" id="actPractice" type="button"><span class="ic">🎤</span>تدرّبي</button>
+      <button class="act" id="actFav" type="button" aria-pressed="false"><span class="ic">⭐</span>مفضلة</button>
+      <button class="act" id="actLearned" type="button" aria-pressed="false"><span class="ic">✅</span>اتعلمتها</button>
+      <button class="act" id="actEditNote" type="button"><span class="ic">📝</span>ملاحظة</button>
+    </div>
+    <div id="cardDetails">
+      <div class="sec" id="secDef"><h3>المعنى بالإنجليزي</h3><div class="def" id="cardDef"></div></div>
+      <div class="sec" id="secEx"><h3>أمثلة</h3><div id="cardEx"></div></div>
+      <div class="sec" id="secCol"><h3>بيتقال مع</h3><div class="cols" id="cardCol"></div></div>
+      <div class="sec" id="secSyn"><h3>كلمات قريبة</h3><div class="cols" id="cardSyn"></div></div>
+      <div class="sec hidden" id="secNote"><h3>ملاحظتك</h3><div id="cardNote" style="line-height:1.7"></div></div>
+    </div>
+    <div class="mini" id="cardMeta"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
