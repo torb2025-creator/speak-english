@@ -242,7 +242,7 @@
       var key = 'sheet:' + n;
       return idbGet(key).then(function (blob) {
         if (blob) return URL.createObjectURL(blob);
-        return timeoutFetch('art/s' + n + '.webp', 25000).then(function (r) {
+        return timeoutFetch('s' + n + '.webp', 25000).then(function (r) {
           if (!r.ok) throw new Error('sheet');
           return r.blob();
         }).then(function (b) { return idbPut(key, b).then(function () { return URL.createObjectURL(b); }); });
