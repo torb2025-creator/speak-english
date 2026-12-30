@@ -1,5 +1,5 @@
-var CACHE = 'speak-en-v1';
-var SHELL = ['./', './index.html'];
+var CACHE = 'speak-en-v2';
+var SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return Promise.all(SHELL.map(function (u) { return c.add(new Request(u, { cache: 'reload' })).catch(function () {}); }));
