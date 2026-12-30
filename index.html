@@ -826,6 +826,18 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     }
   }
 
+  function saveToVocab(items) {
+    const K = 'sf.vocab.inbox';
+    let q = [];
+    try { q = JSON.parse(localStorage.getItem(K) || '[]'); } catch (e) { q = []; }
+    items.forEach((it) => {
+      const w = String((it && it.w) || '').trim();
+      if (w) q.push({ w: w, note: it.note || '', ts: Date.now() });
+    });
+    try { localStorage.setItem(K, JSON.stringify(q.slice(-40))); } catch (e) {}
+    location.href = 'vocab/';
+  }
+
   function showResult(res, heard, isEdit) {
     const cur = currentWord();
     const w = cur.word;
@@ -864,6 +876,22 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
         extraBox.append(c);
       });
     }
+    // one click: send the words she missed to her vocabulary collection
+    const vBox = $('vocabSaveBox') || (() => {
+      const d = document.createElement('div');
+      d.id = 'vocabSaveBox';
+      d.style.marginTop = '12px';
+      $('resultCard').append(d);
+      return d;
+    })();
+    vBox.innerHTML = '';
+    const vBtn = document.createElement('button');
+    vBtn.type = 'button';
+    vBtn.className = 'ghost';
+    vBtn.textContent = missed.length ? 'احفظي الكلمات دي في المفردات' : 'افتحي المفردات';
+    vBtn.onclick = () => saveToVocab(missed.map((m) => ({ w: m })));
+    vBox.append(vBtn);
+
     $('judgeNote').textContent = res.score === 100
       ? 'كل الكلمات اتقالت صح.'
       : 'ركزي على الكلمات الحمرا. التطبيق بيقارن الكلمات، مش بيحكم على اللكنة.';
