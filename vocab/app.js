@@ -521,7 +521,18 @@
     }
     return prev[n];
   }
-  function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  var CONTR = [["won't", "will not"], ["can't", "can not"], ["cannot", "can not"], ["don't", "do not"], ["doesn't", "does not"],
+    ["didn't", "did not"], ["isn't", "is not"], ["aren't", "are not"], ["wasn't", "was not"], ["weren't", "were not"],
+    ["haven't", "have not"], ["hasn't", "has not"], ["hadn't", "had not"], ["i'm", "i am"], ["you're", "you are"],
+    ["we're", "we are"], ["they're", "they are"], ["it's", "it is"], ["that's", "that is"], ["he's", "he is"], ["she's", "she is"],
+    ["i've", "i have"], ["you've", "you have"], ["we've", "we have"], ["they've", "they have"], ["i'll", "i will"],
+    ["you'll", "you will"], ["we'll", "we will"], ["they'll", "they will"], ["i'd", "i would"], ["let's", "let us"],
+    ["gonna", "going to"], ["wanna", "want to"], ["gotta", "got to"]];
+  function norm(s) {
+    var t = ' ' + String(s || '').toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    CONTR.forEach(function (c) { t = t.split(' ' + c[0] + ' ').join(' ' + c[1] + ' '); });
+    return t.replace(/\s+/g, ' ').trim();
+  }
   function pracSay(html, cls) {
     var f = $('pracFeed');
     f.className = 'pracfeed ' + (cls || '');
@@ -639,7 +650,7 @@
   function wordScore(target, heard) {
     var T = norm(target).split(' ').filter(Boolean);
     var H = norm(heard).split(' ').filter(Boolean);
-    var used = [], matched = 0, missing = [];
+    var used = [], matched = 0, missing = [], near = [];
     for (var j = 0; j < H.length; j++) used[j] = false;
     T.forEach(function (tw) {
       var best = -1, bestD = 99;
@@ -649,9 +660,11 @@
         if (d < bestD) { bestD = d; best = j; }
       }
       var ok = best > -1 && (bestD === 0 || (tw.length >= 4 && bestD <= 1));
-      if (ok) { used[best] = true; matched++; } else missing.push(tw);
+      if (ok) { used[best] = true; matched++; }
+      else if (best > -1 && tw.length >= 5 && bestD <= 2) { used[best] = true; near.push(tw); }
+      else missing.push(tw);
     });
-    return { pct: T.length ? Math.round(matched * 100 / T.length) : 0, missing: missing, total: T.length };
+    return { pct: T.length ? Math.round(matched * 100 / T.length) : 0, missing: missing, near: near, total: T.length };
   }
   function repSentence() {
     if (!cur) return '';
@@ -678,12 +691,27 @@
     if (!cur) return;
     speak('كرري الجملة دي ورايا. ' + repSentence(), 0.85);
   }
-  function repScore(heard) {
+  function repScore(heard, conf) {
     if (!cur) return;
     var target = repSentence();
     var res = wordScore(target, heard);
     var f = $('repFeed');
     var pct = res.pct;
+    var weak = (typeof conf === 'number' && conf > 0 && conf < 0.55);
+    if (pct < 100 && (weak || (res.near.length && !res.missing.length))) {
+      // the phone's recogniser is the weak link here: ask her to say it again
+      // instead of giving her a score that is really a listening error
+      f.className = 'repfeed fix';
+      f.innerHTML = '<div class="pct">' + pct + '٪</div>' +
+        '<div class="fine">السماع مش دقيق. اللي سمعته: ' + esc(heard) + '</div>' +
+        (res.near.length ? '<div class="fine">كلمات قريبة: ' + res.near.map(function (m) { return esc(m); }).join('، ') + '</div>' : '') +
+        '<div class="fine">جرّبي تاني بصوت أوضح، أو قربي الموبايل من بقك.</div>' +
+        '<button class="act go" id="repAgain" type="button">جرّبي تاني</button>';
+      f.classList.remove('hidden');
+      var ag = $('repAgain');
+      if (ag) ag.onclick = function () { repSay(); setTimeout(startRep, 2600); };
+      return;
+    }
     var tone = pct >= 85 ? 'ok' : (pct >= 60 ? 'fix' : 'no');
     var missed = res.missing.length ? '<div class="fine">اللي ناقص: ' + res.missing.map(function (m) { return '<b>' + esc(m) + '</b>'; }).join('، ') + '</div>' : '<div class="fine">كل الكلمات اتقالت.</div>';
     f.className = 'repfeed ' + tone;
@@ -696,49 +724,91 @@
     cur.rep = cur.rep || [];
     cur.rep.push({ pct: pct, ts: Date.now() });
     cur.repBest = Math.max(cur.repBest || 0, pct);
-    if (pct >= 85) { markAnswer(cur, true); } else { markAnswer(cur, false); }
+    markAnswer(cur, pct >= 85);
     save();
     if (pct >= 85) speak('برافو', 0.95);
+  }
+  var repFinal = '', repInterim = '', repConf = 0, repSilence = null;
+  function repPaint() {
+    var f = $('repFeed');
+    f.className = 'repfeed listening';
+    f.innerHTML = '<div class="fine">بسمعك… اتكلمي عادي وانا هسجل</div>' +
+      '<div class="live">' + esc((repFinal + ' ' + repInterim).trim() || '…') + '</div>' +
+      '<button class="act" id="repDone" type="button">خلصت</button>';
+    f.classList.remove('hidden');
+    var d = $('repDone');
+    if (d) d.onclick = function () { finishRep(); };
+  }
+  function finishRep() {
+    clearTimeout(repSilence);
+    var heard = (repFinal + ' ' + repInterim).trim();
+    try { if (rec) { rec.onend = null; rec.stop(); } } catch (e) {}
+    rec = null;
+    var btn = $('repRec');
+    if (btn) btn.disabled = false;
+    if (!heard) {
+      var f = $('repFeed');
+      f.className = 'repfeed no';
+      f.textContent = 'مسمعتش حاجة. دوسي «سجلي» واتكلمي تاني، وقربي الموبايل من بقك.';
+      f.classList.remove('hidden');
+      return;
+    }
+    repScore(heard, repConf);
   }
   function startRep() {
     if (!cur) return;
     var btn = $('repRec');
-    if (!SR) { var f = $('repFeed'); f.className = 'repfeed no'; f.textContent = 'المتصفح ده مش بيدعم الكلام. اكتبي الجملة في الخانة تحت.'; f.classList.remove('hidden'); return; }
+    if (!SR) {
+      var f0 = $('repFeed');
+      f0.className = 'repfeed no';
+      f0.textContent = 'المتصفح ده مش بيدعم الكلام. اكتبي الجملة في الخانة تحت.';
+      f0.classList.remove('hidden');
+      return;
+    }
+    repFinal = ''; repInterim = ''; repConf = 0;
     btn.disabled = true;
-    var got = '';
+    repPaint();
     function go() {
       try {
         rec = new SR();
         rec.lang = 'en-US';
-        rec.interimResults = false;
+        rec.continuous = true;
+        rec.interimResults = true;
         rec.maxAlternatives = 3;
-        rec.continuous = false;
         rec.onresult = function (e) {
           clearTimeout(micTimer);
-          for (var i = 0; i < e.results.length; i++) for (var j = 0; j < e.results[i].length; j++) got += ' ' + e.results[i][j].transcript;
+          repInterim = '';
+          for (var i = e.resultIndex; i < e.results.length; i++) {
+            var r = e.results[i];
+            if (r.isFinal) {
+              repFinal += ' ' + r[0].transcript;
+              if (typeof r[0].confidence === 'number' && r[0].confidence > 0) repConf = Math.max(repConf, r[0].confidence);
+            } else {
+              repInterim += ' ' + r[0].transcript;
+            }
+          }
+          repPaint();
+          // stop by itself once she has stopped talking for a moment
+          clearTimeout(repSilence);
+          repSilence = setTimeout(function () { if (repFinal.trim()) finishRep(); }, 2200);
         };
         rec.onerror = function (e) {
           clearTimeout(micTimer);
           btn.disabled = false;
           var err = e && e.error;
+          if (err === 'no-speech') { return; }   // keep the mic open; she may just be thinking
           var f = $('repFeed');
           f.className = 'repfeed no';
           f.textContent = (err === 'not-allowed' || err === 'service-not-allowed')
             ? 'المايك مقفول. دوسي على علامة القفل جنب العنوان ← المايكروفون ← السماح، وبعدين سجلي تاني.'
-            : (err === 'no-speech' ? 'مسمعتش حاجة. جرّبي تاني واتكلمي أوضح.' : 'الصوت مش راضي يشتغل (' + (err || '') + ').');
+            : 'السماع وقف (' + (err || '') + '). دوسي «سجلي» تاني.';
           f.classList.remove('hidden');
-          got = '';
         };
         rec.onend = function () {
           clearTimeout(micTimer);
           btn.disabled = false;
-          if (got.trim()) repScore(got.trim());
-          else {
-            var f = $('repFeed');
-            f.className = 'repfeed no';
-            f.textContent = 'مسمعتش حاجة. دوسي «سجلي» واتكلمي تاني.';
-            f.classList.remove('hidden');
-          }
+          var heard = (repFinal + ' ' + repInterim).trim();
+          if (heard) { if (rec) { rec = null; repScore(heard, repConf); } }
         };
         rec.start();
         clearTimeout(micTimer);
@@ -747,13 +817,13 @@
           try { rec.abort(); } catch (e) {}
           rec = null;
           btn.disabled = false;
-          var f = $('repFeed');
-          if (f.classList.contains('hidden') || !got.trim()) {
+          if (!(repFinal + repInterim).trim()) {
+            var f = $('repFeed');
             f.className = 'repfeed no';
             f.textContent = 'مسمعتش حاجة. اتأكدي إن المايك مسموح للتطبيق، وبعدين دوسي «سجلي» تاني.';
             f.classList.remove('hidden');
           }
-        }, 12000);
+        }, 30000);
       } catch (err) {
         btn.disabled = false;
         var f = $('repFeed');
