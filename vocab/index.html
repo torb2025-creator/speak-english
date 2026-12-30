@@ -118,6 +118,30 @@ button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);borde
 .bars{display:flex;gap:6px;align-items:flex-end;height:70px;margin:10px 0 4px}
 .bars i{flex:1;background:var(--purple-soft);border-radius:6px 6px 0 0;min-height:4px;display:block}
 .bars i.on{background:var(--purple)}
+
+.prac{margin:14px 0 4px;border:1px solid #ece7f6;background:#faf7ff;border-radius:16px;padding:14px}
+.prac-q{font-weight:700;font-size:19px;color:#6C3FB5;margin-bottom:10px;text-align:center}
+.prac-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.prac-row input{flex:1 1 150px;min-width:0;border:1px solid #ddd6ea;border-radius:12px;padding:11px 12px;font-size:16px;background:#fff;color:#251f21}
+.prac .act{padding:10px 12px}
+.pracfeed{margin-top:10px;font-size:16px;line-height:1.7;border-radius:12px;padding:10px 12px;background:#fff;border:1px solid #ece7f6}
+.pracfeed.ok{background:#eef8f1;border-color:#cbe7d5}
+.pracfeed.no{background:#fdeef0;border-color:#f3ccd2}
+.pracfeed.fix{background:#fff8e8;border-color:#f2e0b6}
+.own{margin-top:14px;border-top:1px dashed #e2dbf0;padding-top:12px}
+.own-lbl{font-size:14px;color:#585254;margin-bottom:8px}
+.own textarea{width:100%;border:1px solid #ddd6ea;border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;background:#fff;color:#251f21;margin-bottom:8px}
+.ownfeed{margin-top:10px;font-size:15px;line-height:1.7;border-radius:12px;padding:10px 12px;background:#fff;border:1px solid #ece7f6}
+.ownfeed.ok{background:#eef8f1;border-color:#cbe7d5}
+.ownfeed.no{background:#fdeef0;border-color:#f3ccd2}
+.ownfeed.fix{background:#fff8e8;border-color:#f2e0b6}
+.ownlist{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.mine{background:#fff;border:1px solid #ece7f6;border-radius:12px;padding:8px 10px;font-size:14px}
+.mine .s{direction:ltr;text-align:left;color:#251f21}
+.mine .fx{direction:ltr;text-align:left;color:#585254;margin-top:4px}
+.mine.good{border-color:#cbe7d5}
+.mine.bad{border-color:#f3ccd2}
+.mine.wait{border-color:#f2e0b6}
 </style>
 </head>
 <body>
@@ -237,6 +261,22 @@ button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);borde
       <button class="act" id="actLearned" type="button" aria-pressed="false"><span class="ic">✅</span>اتعلمتها</button>
       <button class="act" id="actEditNote" type="button"><span class="ic">📝</span>ملاحظة</button>
     </div>
+    <div class="prac hidden" id="prac">
+      <div class="prac-q" id="pracQ"></div>
+      <div class="prac-row">
+        <button class="act mic" id="pracMic" type="button"><span class="ic">🎤</span>اتكلمي</button>
+        <input id="pracInput" type="text" placeholder="أو اكتبي الكلمة بالإنجليزي" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr">
+        <button class="act go" id="pracCheck" type="button">صحّحي</button>
+      </div>
+      <div class="pracfeed hidden" id="pracFeed"></div>
+      <div class="own">
+        <div class="own-lbl">جملة من عندك بالكلمة دي</div>
+        <textarea id="ownInput" rows="2" placeholder="اكتبي جملة إنجليزي فيها الكلمة" dir="ltr" spellcheck="false"></textarea>
+        <button class="act go" id="ownCheck" type="button">صحّحي الجملة</button>
+        <div class="ownfeed hidden" id="ownFeed"></div>
+        <div class="ownlist" id="ownList"></div>
+      </div>
+    </div>
     <div id="cardDetails">
       <div class="sec" id="secDef"><h3>المعنى بالإنجليزي</h3><div class="def" id="cardDef"></div></div>
       <div class="sec" id="secEx"><h3>أمثلة</h3><div id="cardEx"></div></div>
@@ -249,6 +289,6 @@ button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);borde
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

@@ -7,6 +7,8 @@
   var BUNDLED = {};      // lower word -> seed entry
   var state = null;
   var cur = null;        // item open in the card
+  var cardToken = null;  // lifecycle token for the open card
+  var practiceTimer = null;
   var view = 'mine';
   var filter = { kind: 'all', q: '' };
   var addType = 'word';
@@ -79,9 +81,13 @@
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#efe6fb"/><stop offset="1" stop-color="#fde8f0"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><circle cx="200" cy="196" r="98" fill="#ffffff" opacity=".75"/><text x="200" y="240" font-family="Arial,Helvetica,sans-serif" font-size="118" font-weight="bold" fill="#6C3FB5" text-anchor="middle">' + l + '</text></svg>';
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
-  function timeoutFetch(url, ms, opts) {
+  function timeoutFetch(url, ms, opts, extSignal) {
     var c = new AbortController();
     var t = setTimeout(function () { c.abort(); }, ms);
+    if (extSignal) {
+      if (extSignal.aborted) c.abort();
+      else extSignal.addEventListener('abort', function () { clearTimeout(t); c.abort(); });
+    }
     var o = Object.assign({ signal: c.signal }, opts || {});
     return fetch(url, o).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
   }
@@ -102,18 +108,35 @@
     return null;
   }
   try { speechSynthesis.onvoiceschanged = function () { voice = pickVoice(); }; voice = pickVoice(); } catch (e) {}
+  // Android Chrome hangs when cancel() and speak() run in the same tick, and a
+  // speak() queued for a card that is already closed still fires. Every call gets
+  // a generation number: a newer call (or stopSpeak) makes older ones drop.
+  var speechGen = 0;
+  var speechWatch = null;
+  function speechWatchdog() {
+    clearTimeout(speechWatch);
+    speechWatch = setTimeout(function () {
+      try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {}
+    }, 20000);
+  }
   function speak(text, rate) {
     if (!text) return;
-    try {
-      speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-US'; u.rate = rate || 0.95; u.pitch = 1;
-      if (!voice) voice = pickVoice();
-      if (voice) u.voice = voice;
-      speechSynthesis.speak(u);
-    } catch (e) { toast('الصوت مش شغال على المتصفح ده'); }
+    var gen = ++speechGen;
+    try { speechSynthesis.cancel(); } catch (e) {}
+    setTimeout(function () {
+      if (gen !== speechGen) return;
+      try {
+        var u = new SpeechSynthesisUtterance(text);
+        u.lang = 'en-US'; u.rate = rate || 0.95; u.pitch = 1;
+        if (!voice) voice = pickVoice();
+        if (voice) u.voice = voice;
+        u.onend = u.onerror = speechWatchdog;
+        speechSynthesis.speak(u);
+        speechWatchdog();
+      } catch (e) { toast('الصوت مش شغال على المتصفح ده'); }
+    }, 60);
   }
-  function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) {} }
+  function stopSpeak() { speechGen++; clearTimeout(speechWatch); try { speechSynthesis.cancel(); } catch (e) {} }
 
   /* ---------------- enrichment: bundled + live ---------------- */
   function findBundled(word) {
@@ -325,47 +348,60 @@
     });
   }
   function paintBlob(el, b) {
-    el.style.backgroundImage = 'url("' + URL.createObjectURL(b) + '")';
+    if (el._blobUrl) { try { URL.revokeObjectURL(el._blobUrl); } catch (e) {} }
+    el._blobUrl = URL.createObjectURL(b);
+    el.style.backgroundImage = 'url("' + el._blobUrl + '")';
     el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center';
   }
-  function generatedArt(item, el) {
+  var genBusy = 0;
+  function generatedArt(item, el, tok) {
+    tok = tok || cardToken;
     var key = 'gen:' + String(item.w).toLowerCase();
     var note = $('artNote');
-    var done = false;
-    function say(msg) { if (done) return; if (note) { note.textContent = msg; note.classList.remove('hidden'); } }
-    function hideNote() { done = true; if (note) note.classList.add('hidden'); }
+    function alive() { return tok && tok.alive && cur && cur.w === item.w; }
+    function say(msg) { if (!alive() || !note) return; note.textContent = msg; note.classList.remove('hidden'); }
+    function done() { el.classList.remove('loading'); if (note && alive()) note.classList.add('hidden'); }
     idbGet(key).then(function (blob) {
-      if (blob) { paintBlob(el, blob); hideNote(); return; }
+      if (!alive()) { el.classList.remove('loading'); return; }
+      if (blob) { paintBlob(el, blob); done(); return; }
+      if (genBusy > 0) { say('الصورة هتظهر لما تفتحي الكارت تاني بعد شوية.'); el.classList.remove('loading'); return; }
+      genBusy++;
+      var ac = new AbortController();
+      if (tok) tok.ac = ac;
       var scene = item.scene || ('a simple scene that shows the meaning of "' + item.w + '"' + (item.def ? ': ' + item.def : ''));
       var url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(STYLE + scene) + '?width=384&height=384&nologo=true&seed=' + hash(String(item.w));
       el.classList.add('loading');
       say('بترسم الصورة…');
-      (function attempt(n) {
-        if (done) return;
-        timeoutFetch(url, 35000).then(function (r) {
+      function finish() { genBusy = Math.max(0, genBusy - 1); el.classList.remove('loading'); }
+      function attempt(n) {
+        if (!alive()) { finish(); return; }
+        timeoutFetch(url, 30000, null, ac.signal).then(function (r) {
           if (r.status === 402 || r.status === 429) {
             return r.text().then(function (t) {
               var m = /Retry after (\d+)s/.exec(t);
               var wait = m ? Math.min(parseInt(m[1], 10), 60) : 25;
-              if (n < 3) {
-                say('الصورة هتظهر لوحدها كمان ' + (wait + 1) + ' ثانية… سيبي الكارت مفتوح');
-                setTimeout(function () { attempt(n + 1); }, (wait + 1) * 1000);
-              } else {
-                say('الخدمة المجانية مشغولة دلوقتي. اقفلي الكارت وافتحيه تاني بعد شوية.');
+              if (n < 1 && alive()) {
+                say('الصورة هتظهر لوحدها كمان ' + (wait + 1) + ' ثانية…');
+                practiceTimer = setTimeout(function () { attempt(n + 1); }, (wait + 1) * 1000);
+                return null;
               }
-              throw new Error('limit');
+              say('الخدمة المجانية مشغولة دلوقتي. جرّبي تفتحي الكارت تاني بعد شوية.');
+              return null;
             });
           }
           if (!r.ok) throw new Error('gen');
           return r.blob();
         }).then(function (b) {
-          if (!b) return;
-          return idbPut(key, b).then(function () { paintBlob(el, b); hideNote(); });
+          if (!b || !alive()) { finish(); return; }
+          return idbPut(key, b).then(function () { if (alive()) { paintBlob(el, b); done(); } finish(); });
         }).catch(function () {
-          if (!note || note.classList.contains('hidden')) say('مفيش صورة للكلمة دي دلوقتي. جرّبي تاني بعدين.');
-        }).then(function () { el.classList.remove('loading'); });
-      })(0);
-    });
+          if (!alive()) { finish(); return; }
+          say('مفيش صورة للكلمة دي دلوقتي. دوسي على الصورة تحاولي تاني.');
+          finish();
+        });
+      }
+      attempt(0);
+    }).catch(function () { el.classList.remove('loading'); });
   }
 
   function tileInto(el, art, word) {
@@ -469,10 +505,203 @@
     });
   }
 
+  /* ---------------- practice: say it, write it, and your own sentence ---------------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec = null;
+
+  function lev(a, b) {
+    a = String(a); b = String(b);
+    var m = a.length, n = b.length, prev = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      var cur2 = [i];
+      for (j = 1; j <= n; j++) cur2[j] = Math.min(prev[j] + 1, cur2[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      prev = cur2;
+    }
+    return prev[n];
+  }
+  function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function pracSay(html, cls) {
+    var f = $('pracFeed');
+    f.className = 'pracfeed ' + (cls || '');
+    f.innerHTML = html;
+    f.classList.remove('hidden');
+  }
+  function renderMine() {
+    var box = $('ownList');
+    if (!box) return;
+    var mine = (cur && cur.mine) || [];
+    box.innerHTML = mine.slice(-4).reverse().map(function (m) {
+      var cls = m.ok === true ? 'good' : (m.ok === false ? 'bad' : 'wait');
+      return '<div class="mine ' + cls + '"><div class="s">' + esc(m.s) + '</div>' +
+        (m.fixed && m.fixed !== m.s ? '<div class="fx">تصحيح: ' + esc(m.fixed) + '</div>' : '') +
+        (m.ok === null || m.ok === undefined ? '<div class="fx">مستنية نت عشان أتأكد منها</div>' : '') +
+        '</div>';
+    }).join('');
+  }
+  function openPractice() {
+    if (!cur) return;
+    $('prac').classList.remove('hidden');
+    $('pracQ').textContent = cur.ar || cur.def || '';
+    $('pracInput').value = '';
+    $('ownInput').value = '';
+    $('pracFeed').classList.add('hidden');
+    $('ownFeed').classList.add('hidden');
+    renderMine();
+    speak(cur.w, 0.9);
+  }
+  function judgeWord(text, source) {
+    if (!cur) return;
+    var want = norm(cur.w), got = norm(text);
+    if (!got) { pracSay('مسمعتش حاجة. جرّبي تاني أو اكتبي الكلمة.', 'no'); return; }
+    var exact = got === want;
+    var near = !exact && want.length >= 4 && lev(got, want) <= 1;
+    var ok = exact || near;
+    if (exact) pracSay('✅ صح! <b>' + esc(cur.w) + '</b>', 'ok');
+    else if (near) pracSay('✅ قريبة قوي. الصح: <b>' + esc(cur.w) + '</b><br><span class="fine">اللي ' + (source === 'voice' ? 'اتقال' : 'اتكتب') + ': ' + esc(text) + '</span>', 'ok');
+    else pracSay('❌ لأ. الصح: <b>' + esc(cur.w) + '</b><br><span class="fine">اللي ' + (source === 'voice' ? 'اتقال' : 'اتكتب') + ': ' + esc(text) + '</span>', 'no');
+    markAnswer(cur, ok);
+    save();
+    speak(cur.w, 0.85);
+  }
+  function startMic() {
+    if (!cur) return;
+    var btn = $('pracMic');
+    if (!SR) { pracSay('المتصفح ده مش بيدعم الكلام. اكتبي الكلمة في الخانة تحت.', 'no'); $('pracInput').focus(); return; }
+    btn.disabled = true;
+    pracSay('بسمعك… اتكلمي', '');
+    var got = '';
+    function go() {
+      try {
+        rec = new SR();
+        rec.lang = 'en-US';
+        rec.interimResults = false;
+        rec.maxAlternatives = 3;
+        rec.continuous = false;
+        rec.onresult = function (e) {
+          for (var i = 0; i < e.results.length; i++) {
+            for (var j = 0; j < e.results[i].length; j++) got += ' ' + e.results[i][j].transcript;
+          }
+        };
+        rec.onerror = function (e) {
+          btn.disabled = false;
+          var err = e && e.error;
+          if (err === 'not-allowed' || err === 'service-not-allowed') {
+            pracSay('المايك مقفول. دوسي على علامة القفل جنب عنوان الصفحة ← المايكروفون ← السماح، أو اكتبي الكلمة في الخانة.', 'no');
+          } else if (err === 'no-speech') {
+            pracSay('مسمعتش حاجة. جرّبي تاني واتكلمي أوضح، أو اكتبي الكلمة.', 'no');
+          } else {
+            pracSay('الصوت مش راضي يشتغل (' + esc(err || '') + '). اكتبي الكلمة في الخانة تحت.', 'no');
+          }
+          got = '';
+        };
+        rec.onend = function () {
+          btn.disabled = false;
+          if (got.trim()) judgeWord(got, 'voice');
+          else if ($('pracFeed').classList.contains('hidden')) pracSay('مسمعتش حاجة. جرّبي تاني، أو اكتبي الكلمة.', 'no');
+        };
+        rec.start();
+      } catch (err) {
+        btn.disabled = false;
+        pracSay('الصوت مش راضي يشتغل. اكتبي الكلمة في الخانة تحت.', 'no');
+      }
+    }
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+        try { st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        go();
+      }, function () {
+        btn.disabled = false;
+        pracSay('المايك مقفول للتطبيق ده. من كروم: علامة القفل جنب العنوان ← المايكروفون ← السماح، وبعدها جرّبي تاني. أو اكتبي الكلمة في الخانة.', 'no');
+      });
+    } else go();
+  }
+
+  function ownFix(txt, tok) {
+    return timeoutFetch('https://api.languagetool.org/v2/check', 12000, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'text=' + encodeURIComponent(txt) + '&language=en-US'
+    }, tok && tok.ac ? tok.ac.signal : null).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (j) {
+      if (!j) throw new Error('lt');
+      var ms = (j.matches || []).slice(0, 8);
+      var fixed = txt;
+      ms.slice().sort(function (a, b) { return b.offset - a.offset; }).forEach(function (m) {
+        if (m.replacements && m.replacements.length) {
+          fixed = fixed.slice(0, m.offset) + m.replacements[0].value + fixed.slice(m.offset + m.length);
+        }
+      });
+      return { fixed: fixed, issues: ms.map(function (m) { return m.message; }) };
+    });
+  }
+  function saveMine(entry) {
+    if (!cur) return;
+    cur.mine = (cur.mine || []).concat([entry]).slice(-20);
+    save();
+    renderMine();
+  }
+  function ownCheck() {
+    if (!cur) return;
+    var txt = String($('ownInput').value || '').trim();
+    var fb = $('ownFeed');
+    function say(msg, cls) { fb.className = 'ownfeed ' + (cls || ''); fb.innerHTML = msg; fb.classList.remove('hidden'); }
+    if (txt.split(/\s+/).length < 3) { say('اكتبي جملة كاملة فيها الكلمة (٣ كلمات على الأقل).', 'no'); return; }
+    var base = norm(cur.w).replace(/^to\s+/, '');
+    var rx = new RegExp('\\b' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(s|es|ed|d|ing)?\\b', 'i');
+    if (!rx.test(txt) && lev(norm(txt), base) > 1) {
+      say('الجملة مفيهاش كلمة <b>' + esc(cur.w) + '</b>. جرّبي تاني.', 'no');
+      return;
+    }
+    var tok = cardToken;
+    var w = cur.w;
+    say('بصحّح الجملة…');
+    ownFix(txt, tok).then(function (res) {
+      if (!tok || !tok.alive) return;
+      if (!res.issues.length) {
+        say('✅ جملتك صح: <b>' + esc(txt) + '</b>', 'ok');
+        saveMine({ s: txt, fixed: txt, ok: true, ts: Date.now() });
+        speak(txt, 0.9);
+      } else {
+        say('تصحيح: <b>' + esc(res.fixed) + '</b><br><span class="fine">' + res.issues.slice(0, 3).map(function (m) { return esc(m); }).join('<br>') + '</span>', 'fix');
+        saveMine({ s: txt, fixed: res.fixed, ok: false, ts: Date.now() });
+        speak(res.fixed, 0.9);
+      }
+    }).catch(function () {
+      if (!tok || !tok.alive) return;
+      say('محتاجة نت عشان أصحّح. جملتك اتحفظت وهصححها أول ما النت يرجع.', 'no');
+      saveMine({ s: txt, fixed: '', ok: null, ts: Date.now() });
+      state.ownPending = (state.ownPending || []).concat([{ id: cur.id, s: txt }]).slice(-20);
+      save();
+    });
+  }
+  function flushOwn() {
+    var q = (state && state.ownPending) || [];
+    if (!q.length) return;
+    var one = q.shift();
+    state.ownPending = q;
+    save();
+    ownFix(one.s, null).then(function (res) {
+      var it = state.items.filter(function (x) { return x.id === one.id; })[0];
+      if (it) {
+        var ok = !res.issues.length;
+        it.mine = (it.mine || []).map(function (m) { return (m.s === one.s && (m.ok === null || m.ok === undefined)) ? { s: m.s, fixed: res.fixed, ok: ok, ts: m.ts } : m; });
+        save();
+        if (cur && cur.id === it.id) renderMine();
+      }
+    }).catch(function () {
+      state.ownPending = (state.ownPending || []).concat([one]);
+      save();
+    }).then(function () { setTimeout(flushOwn, 2500); });
+  }
+
   /* ---------------- card ---------------- */
   function openCard(id) {
     var it = state.items.filter(function (x) { return x.id === id; })[0];
     if (!it) return;
+    if (cardToken) { cardToken.alive = false; if (cardToken.ac) { try { cardToken.ac.abort(); } catch (e) {} } }
+    cardToken = { alive: true, ac: null };
     cur = it;
     it.seen = (it.seen || 0) + 1; save();
     $('cardWord').textContent = it.w;
@@ -511,6 +740,17 @@
   }
   function closeCard() {
     stopSpeak();
+    clearTimeout(practiceTimer); practiceTimer = null;
+    if (cardToken) {
+      cardToken.alive = false;
+      if (cardToken.ac) { try { cardToken.ac.abort(); } catch (e) {} }
+    }
+    cardToken = null;
+    var art = $('cardArt');
+    if (art) { art.classList.remove('loading'); if (art._blobUrl) { try { URL.revokeObjectURL(art._blobUrl); } catch (e) {} art._blobUrl = null; } }
+    var n = $('artNote'); if (n) n.classList.add('hidden');
+    $('prac').classList.add('hidden');
+    if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
     $('card').classList.remove('open');
     document.body.style.overflow = '';
     cur = null;
@@ -952,11 +1192,17 @@
     $('actRepeat').onclick = function () { if (cur) speak(cur.w, 0.65); };
     $('actPractice').onclick = function () {
       if (!cur) return;
-      speak(cur.w, 0.9);
+      openPractice();
       var line = (cur.ex && cur.ex[0]) ? cur.ex[0] : cur.w;
-      setTimeout(function () { speak(line, 0.85); }, 1600);
-      toast('قوليها بصوتك بعد الصوت');
+      clearTimeout(practiceTimer);
+      practiceTimer = setTimeout(function () { if (cur) speak(line, 0.85); }, 1800);
     };
+    $('pracMic').onclick = startMic;
+    $('pracCheck').onclick = function () { judgeWord($('pracInput').value, 'typed'); };
+    $('pracInput').onkeydown = function (e) { if (e.key === 'Enter') judgeWord($('pracInput').value, 'typed'); };
+    $('ownCheck').onclick = ownCheck;
+    window.addEventListener('online', flushOwn);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) stopSpeak(); });
     $('actFav').onclick = function () { if (!cur) return; cur.favorite = !cur.favorite; save(); $('actFav').setAttribute('aria-pressed', cur.favorite ? 'true' : 'false'); };
     $('actLearned').onclick = function () { if (!cur) return; cur.learned = !cur.learned; save(); $('actLearned').setAttribute('aria-pressed', cur.learned ? 'true' : 'false'); toast(cur.learned ? 'تمام! اتعلمتها' : 'رجعت لقائمة اللي بتتعلميها'); };
   }
@@ -1001,6 +1247,7 @@
     renderFilters();
     renderList();
     if (!fresh) { drainInbox(); setTimeout(processPending, 1500); }
+    setTimeout(flushOwn, 3000);
     if (fresh || !state.seeded) {
       seed().then(function (ok) {
         if (ok) { renderFilters(); renderList(); }
