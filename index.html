@@ -1418,6 +1418,26 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
     show($('freeView'), true);
     show($('freeCheckBtn'), false);
     show($('freeBackBtn'), true);
+
+    // one click: the corrected words go to her vocabulary collection
+    const saveRow = document.createElement('div');
+    saveRow.className = 'row';
+    saveRow.style.marginTop = '12px';
+    const fixWords = [];
+    found.forEach((f) => {
+      const r = (f.m.replacements || [])[0];
+      if (r && r.value) {
+        const w = String(r.value).trim();
+        if (w && !fixWords.some((x) => x.w.toLowerCase() === w.toLowerCase())) fixWords.push({ w: w });
+      }
+    });
+    const sb = document.createElement('button');
+    sb.type = 'button';
+    sb.className = 'ghost';
+    sb.textContent = fixWords.length ? 'احفظي الكلمات الصح في المفردات' : 'افتحي المفردات';
+    sb.onclick = () => saveToVocab(fixWords);
+    saveRow.append(sb);
+    view.append(saveRow);
   }
 
   function setTab(name) {
