@@ -124,9 +124,18 @@
     if (BUNDLED[alt]) return BUNDLED[alt];
     return null;
   }
+  function stripTags(x) {
+    return String(x || '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  var BAD_DEF = /^(plural of|past tense of|past participle of|third-person singular|simple past|present participle|comparative of|superlative of|alternative form of|misspelling of|obsolete form of|form of)/i;
+  var POS_OK = { noun: 1, verb: 1, adjective: 1, adverb: 1, phrase: 1, interjection: 1, preposition: 1, conjunction: 1, pronoun: 1 };
+  var DM_POS = { n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb', u: '' };
+  var VOWELS = /[aeiouɑɒɔəɜɛɪʊʌæɚɝɐ]/;
+
   function arTrans(word) {
     var q = encodeURIComponent(word);
-    return getJSON('https://api.mymemory.translated.net/get?q=' + q + '&langpair=en|ar&de=rana@example.com', 9000)
+    return getJSON('https://api.mymemory.translated.net/get?q=' + q + '&langpair=en|ar', 9000)
       .then(function (j) {
         var t = j && j.responseData && j.responseData.translatedText;
         if (t && !/^MYMEMORY WARNING/i.test(t)) return cleanAr(t);
@@ -137,105 +146,142 @@
   }
   function cleanAr(t) { return String(t).replace(/\s*,\s*/g, '، ').trim(); }
 
+  // Wiktionary: the part of speech and definition we trust most.
+  function wikiDef(word) {
+    return getJSON('https://en.wiktionary.org/api/rest_v1/page/definition/' + encodeURIComponent(word), 12000).then(function (j) {
+      if (!j || !j.en) return null;
+      for (var i = 0; i < j.en.length; i++) {
+        var b = j.en[i], pos = String(b.partOfSpeech || '').toLowerCase();
+        var defs = (b.definitions || []).map(function (d) {
+          return {
+            t: stripTags(d.definition).replace(/\s*\.mw-parser.*$/, '').trim(),
+            ex: (d.parsedExamples || []).map(function (p) { return stripTags(p.example); }).filter(Boolean)
+          };
+        }).filter(function (d) { return d.t && d.t.length > 3 && !BAD_DEF.test(d.t) && !/mw-parser-output/.test(d.t); });
+        if (defs.length) return { pos: POS_OK[pos] ? pos : '', def: defs[0].t, ex: defs[0].ex.slice(0, 2) };
+      }
+      return null;
+    }).catch(function () { return null; });
+  }
+
+  // A real IPA transcription, US style when the dictionary gives one.
+  function goodIpa(x) {
+    if (!x) return '';
+    var t = String(x).trim();
+    if (!/^\/.+\/$/.test(t)) t = '/' + t.replace(/^\/|\/$/g, '') + '/';
+    if (t.length > 30 || /[0-9A-Z]/.test(t) || /wikimedia|thumb|http|www/i.test(t)) return '';
+    if (!VOWELS.test(t)) return '';
+    return t;
+  }
   function dictApi(word) {
-    return getJSON('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word), 8000).then(function (j) {
+    return getJSON('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word), 9000).then(function (j) {
       if (!j || !j[0]) return null;
-      var e = j[0], out = { ipa: '', pos: '', def: '', ex: [], syn: [] };
-      if (e.phonetic) out.ipa = e.phonetic;
-      (e.phonetics || []).forEach(function (p) { if (!out.ipa && p.text) out.ipa = p.text; });
+      var e = j[0], out = { pos: '', def: '', ipa: '', ex: [], syn: [] };
+      var ph = e.phonetics || [];
+      var us = null;
+      ph.forEach(function (p) { if (!us && /[-_]us\.mp3$/i.test(p.audio || '') && p.text) us = p; });
+      out.ipa = goodIpa((us && us.text) || e.phonetic || ((ph.filter(function (p) { return p.text; })[0] || {}).text || ''));
       var m = (e.meanings || [])[0];
       if (m) {
-        out.pos = m.partOfSpeech || '';
+        out.pos = String(m.partOfSpeech || '').toLowerCase();
         var d = (m.definitions || [])[0];
-        if (d) {
-          out.def = d.definition || '';
-          if (d.example) out.ex.push(d.example);
-        }
+        if (d) { out.def = stripTags(d.definition); if (d.example) out.ex.push(d.example); }
         (m.definitions || []).forEach(function (dd) { if (dd.example && out.ex.length < 2) out.ex.push(dd.example); });
         out.syn = (m.synonyms || []).slice(0, 5);
       }
       return out;
-    });
+    }).catch(function () { return null; });
   }
-  function wiktionary(word) {
-    return getJSON('https://en.wiktionary.org/api/rest_v1/page/definition/' + encodeURIComponent(word), 8000).then(function (j) {
-      if (!j || !j.en || !j.en[0]) return null;
-      var out = { pos: '', def: '', ex: [], syn: [] };
-      var block = j.en[0];
-      out.pos = block.partOfSpeech || '';
-      var d = (block.definitions || [])[0];
-      if (d) {
-        out.def = String(d.definition || '').replace(/<[^>]+>/g, '').trim();
-        (d.parsedExamples || []).slice(0, 2).forEach(function (p) { if (p.example) out.ex.push(String(p.example).replace(/<[^>]+>/g, '').trim()); });
-      }
-      return out;
-    });
+  function wikiIpa(word) {
+    return timeoutFetch('https://en.wiktionary.org/api/rest_v1/page/html/' + encodeURIComponent(word), 16000)
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (h) {
+        if (!h) return '';
+        var i = h.indexOf('id="English"');
+        var seg = i > 0 ? h.slice(i, i + 200000) : h;
+        var m = seg.match(/\/[^\/<>\s]{2,32}\//g) || [];
+        var c = m.map(goodIpa).filter(Boolean);
+        if (!c.length) return '';
+        return c.filter(function (x) { return /[ɚɝ]/.test(x); })[0] || c[0];
+      }).catch(function () { return ''; });
   }
   function datamuse(word) {
     return Promise.all([
-      getJSON('https://api.datamuse.com/words?sp=' + encodeURIComponent(word) + '&md=drp&max=1', 8000),
-      getJSON('https://api.datamuse.com/words?rel_syn=' + encodeURIComponent(word) + '&max=6', 8000),
-      getJSON('https://api.datamuse.com/words?rel_bgb=' + encodeURIComponent(word) + '&max=12', 8000),
-      getJSON('https://api.datamuse.com/words?rel_bga=' + encodeURIComponent(word) + '&max=12', 8000)
+      getJSON('https://api.datamuse.com/words?rel_syn=' + encodeURIComponent(word) + '&max=8', 8000),
+      getJSON('https://api.datamuse.com/words?sp=' + encodeURIComponent(word) + '&md=dp&max=1', 8000)
     ]).then(function (r) {
-      var out = { def: '', pos: '', pron: '', syn: [], col: [] };
-      var first = r[0] && r[0][0];
+      var out = { syn: [], pos: '', def: '', tags: [] };
+      var first = (r[1] || [])[0];
       if (first) {
+        out.tags = first.tags || [];
         (first.defs || []).forEach(function (d) {
           var p = d.split('\t');
-          if (p[0] === 'n' || p[0] === 'v' || p[0] === 'adj' || p[0] === 'adv') {
-            if (!out.pos) out.pos = ({ n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb' })[p[0]];
-            if (!out.def && p[1]) out.def = p[1];
-          }
+          if (p.length > 1 && !out.def) { out.def = p[1]; }
         });
-        (first.tags || []).forEach(function (t) { if (t.indexOf('pron:') === 0 && !out.pron) out.pron = t.slice(5); });
+        var t = out.tags.filter(function (x) { return DM_POS[x]; })[0];
+        if (t) out.pos = DM_POS[t];
       }
-      out.syn = (r[1] || []).map(function (x) { return x.word; }).slice(0, 5);
-      var stop = { the: 1, a: 1, an: 1, of: 1, to: 1, in: 1, on: 1, and: 1, or: 1, is: 1, it: 1, his: 1, her: 1, their: 1, this: 1, that: 1, for: 1, with: 1, as: 1, at: 1, by: 1, be: 1, was: 1, are: 1, you: 1, i: 1, he: 1, she: 1, they: 1, we: 1, my: 1, your: 1 };
-      var after = (r[2] || []).filter(function (x) { return !stop[x.word] && x.word.indexOf(' ') < 0; }).slice(0, 3).map(function (x) { return word + ' ' + x.word; });
-      var before = (r[3] || []).filter(function (x) { return !stop[x.word] && x.word.indexOf(' ') < 0; }).slice(0, 3).map(function (x) { return x.word + ' ' + word; });
-      out.col = before.concat(after).slice(0, 5);
+      var seen = {};
+      (r[0] || []).forEach(function (x) {
+        var w = String(x.word || '').toLowerCase();
+        if (!w || w === word.toLowerCase() || seen[w]) return;
+        seen[w] = 1;
+        if (out.syn.length < 5) out.syn.push(w);
+      });
       return out;
-    });
+    }).catch(function () { return { syn: [], pos: '', def: '', tags: [] }; });
   }
-  var IPA = [['tʃ', 'ch'], ['dʒ', 'j'], ['ʃ', 'sh'], ['ʒ', 'zh'], ['θ', 'th'], ['ð', 'th'], ['ŋ', 'ng'], ['aɪ', 'y'], ['aʊ', 'ow'], ['eɪ', 'ay'], ['ɔɪ', 'oy'], ['oʊ', 'oh'], ['iː', 'ee'], ['uː', 'oo'], ['ɑː', 'ah'], ['ɔː', 'aw'], ['ɜːr', 'ur'], ['ɜː', 'ur'], ['ər', 'er'], ['ɪr', 'eer'], ['ʊr', 'oor'], ['æ', 'a'], ['ə', 'uh'], ['ɪ', 'i'], ['ʊ', 'u'], ['ʌ', 'u'], ['ɛ', 'e'], ['ɒ', 'o'], ['ɔ', 'aw'], ['ɑ', 'ah'], ['i', 'ee'], ['u', 'oo'], ['e', 'e'], ['o', 'oh'], ['a', 'a'], ['b', 'b'], ['d', 'd'], ['f', 'f'], ['g', 'g'], ['h', 'h'], ['j', 'y'], ['k', 'k'], ['l', 'l'], ['m', 'm'], ['n', 'n'], ['p', 'p'], ['r', 'r'], ['s', 's'], ['t', 't'], ['v', 'v'], ['w', 'w'], ['z', 'z']];
+
+  var IPA = [['ɚ', 'er'], ['ɝ', 'ur'], ['ɐ', 'uh'], ['ɾ', 't'], ['ʔ', ''], ['ː', ''], ['ˑ', ''], ['ɡ', 'g'], ['ʧ', 'ch'], ['ʤ', 'j'], ['ʰ', ''], ['˞', 'r'],
+    ['tʃ', 'ch'], ['dʒ', 'j'], ['ʃ', 'sh'], ['ʒ', 'zh'], ['θ', 'th'], ['ð', 'th'], ['ŋ', 'ng'],
+    ['aɪ', 'y'], ['aʊ', 'ow'], ['eɪ', 'ay'], ['ɔɪ', 'oy'], ['oʊ', 'oh'], ['iː', 'ee'], ['uː', 'oo'],
+    ['ɑː', 'ah'], ['ɔː', 'aw'], ['ɜːr', 'ur'], ['ɜː', 'ur'], ['ər', 'er'], ['ɪr', 'eer'], ['ʊr', 'oor'],
+    ['æ', 'a'], ['ə', 'uh'], ['ɪ', 'i'], ['ʊ', 'u'], ['ʌ', 'u'], ['ɛ', 'e'], ['ɒ', 'o'], ['ɔ', 'aw'],
+    ['ɑ', 'ah'], ['ɜ', 'ur'], ['i', 'ee'], ['u', 'oo'], ['e', 'e'], ['o', 'oh'], ['a', 'a'],
+    ['b', 'b'], ['d', 'd'], ['f', 'f'], ['g', 'g'], ['h', 'h'], ['j', 'y'], ['k', 'k'], ['l', 'l'],
+    ['m', 'm'], ['n', 'n'], ['p', 'p'], ['r', 'r'], ['s', 's'], ['t', 't'], ['v', 'v'], ['w', 'w'], ['z', 'z']];
   function guideFromIpa(ipa) {
     if (!ipa) return '';
     var s = String(ipa).replace(/[\/\[\]]/g, '');
     var out = '';
     for (var i = 0; i < s.length; i++) {
-      var two = s.substr(i, 2), three = s.substr(i, 3);
-      var hit = null;
-      IPA.forEach(function (p) { if (!hit && p[0] === three) hit = { k: 3, v: p[1] }; });
-      if (!hit) IPA.forEach(function (p) { if (!hit && p[0] === two) hit = { k: 2, v: p[1] }; });
-      if (!hit) IPA.forEach(function (p) { if (!hit && p[0] === s.charAt(i)) hit = { k: 1, v: p[1] }; });
+      var hit = null, three = s.substr(i, 3), two = s.substr(i, 2), one = s.charAt(i);
+      for (var a = 0; a < IPA.length && !hit; a++) if (IPA[a][0] === three) hit = { k: 3, v: IPA[a][1] };
+      for (var b = 0; b < IPA.length && !hit; b++) if (IPA[b][0] === two) hit = { k: 2, v: IPA[b][1] };
+      for (var c = 0; c < IPA.length && !hit; c++) if (IPA[c][0] === one) hit = { k: 1, v: IPA[c][1] };
       if (hit) { out += hit.v; i += hit.k - 1; }
-      else if (/[ˈˌ.\-]/.test(s.charAt(i))) { out += '-'; }
+      else if (/[ˈˌ.\-]/.test(one)) out += '-';
     }
     out = out.replace(/-+/g, '-').replace(/^-|-$/g, '');
-    return out ? out.toUpperCase() : '';
+    if ((out.match(/[aeiouy]/gi) || []).length < 2) return '';
+    return out.toUpperCase();
   }
 
   function enrich(word) {
     var b = findBundled(word);
     if (b) return Promise.resolve(Object.assign({}, b, { w: word }));
     var out = { w: word, pos: '', ar: '', def: '', ipa: '', guide: '', ex: [], col: [], syn: [], scene: '', live: true };
-    return Promise.all([arTrans(word), dictApi(word), wiktionary(word), datamuse(word)]).then(function (r) {
-      var ar = r[0] || '', d = r[1] || {}, w = r[2] || {}, dm = r[3] || {};
+    return Promise.all([arTrans(word), wikiDef(word), dictApi(word), datamuse(word)]).then(function (r) {
+      var ar = r[0] || '', wd = r[1], dd = r[2] || {}, dm = r[3] || {};
       out.ar = ar;
-      out.ipa = d.ipa || '';
-      out.pos = d.pos || w.pos || dm.pos || '';
-      out.def = d.def || w.def || dm.def || '';
-      out.ex = (d.ex && d.ex.length ? d.ex : (w.ex || [])).slice(0, 2);
-      out.syn = (d.syn && d.syn.length ? d.syn : (dm.syn || [])).slice(0, 5);
-      out.col = dm.col || [];
-      out.guide = guideFromIpa(out.ipa) || (dm.pron ? dm.pron.replace(/[0-9]/g, '').toLowerCase() : '');
+      // part of speech: Wiktionary first, then Datamuse's tags, then the other dictionary
+      out.pos = (wd && wd.pos) || dm.pos || (POS_OK[dd.pos] ? dd.pos : '') || '';
+      out.def = (wd && wd.def) || dd.def || dm.def || '';
+      out.ex = ((wd && wd.ex && wd.ex.length) ? wd.ex : (dd.ex || [])).slice(0, 2);
+      out.syn = (dm.syn && dm.syn.length ? dm.syn : (dd.syn || [])).slice(0, 5);
+      out.col = [];
+      out.ipa = goodIpa(dd.ipa) || '';
+      out.guide = guideFromIpa(out.ipa);
       out.scene = 'a simple scene that shows the meaning of "' + word + '"' + (out.def ? ': ' + out.def : '');
       for (var i = 0; i < out.syn.length; i++) {
         var cand = findBundled(out.syn[i]);
         if (cand && cand.art) { out.art = cand.art; out.scene = cand.scene || out.scene; break; }
       }
       return out;
+    }).then(function (o) {
+      if (o.ipa) return o;
+      // no usable IPA from the first dictionary: try Wiktionary's page, once
+      return wikiIpa(word).then(function (ip) { o.ipa = ip || ''; o.guide = guideFromIpa(o.ipa); return o; });
     });
   }
 
