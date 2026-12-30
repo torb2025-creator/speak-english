@@ -623,7 +623,7 @@
   /* ---------------- views ---------------- */
   function showView(v) {
     view = v;
-    ['mine', 'add', 'cols', 'maps', 'quiz'].forEach(function (k) {
+    ['mine', 'add', 'cols', 'maps', 'quiz', 'prog'].forEach(function (k) {
       $('view' + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== v);
     });
     $('tabMine').setAttribute('aria-selected', v === 'mine');
@@ -631,9 +631,11 @@
     $('tabCols').setAttribute('aria-selected', v === 'cols');
     $('tabMaps').setAttribute('aria-selected', v === 'maps');
     $('tabQuiz').setAttribute('aria-selected', v === 'quiz');
+    $('tabProg').setAttribute('aria-selected', v === 'prog');
     $('fab').classList.toggle('hidden', v !== 'mine');
     if (v === 'cols') renderCols();
     if (v === 'maps') { fillCollections($('mapCol')); if (filter.kind.indexOf('col:') === 0) $('mapCol').value = filter.kind.slice(4); renderMaps(); }
+    if (v === 'prog') renderProgress();
     if (v === 'add') { fillCollections($('colSelect')); setTimeout(function () { $('wInput').focus(); }, 120); }
     window.scrollTo(0, 0);
   }
@@ -784,11 +786,7 @@
     });
     if (ok) { quiz.score++; btn.classList.add('correct'); }
     else btn.classList.add('wrong');
-    it.qRight = (it.qRight || 0) + (ok ? 1 : 0);
-    it.qWrong = (it.qWrong || 0) + (ok ? 0 : 1);
-    if (!ok) it.difficult = true;
-    else if (it.qRight >= 3) it.difficult = false;
-    save();
+    markAnswer(it, ok);
     var f = $('qFeed');
     f.className = 'qfeed ' + (ok ? 'ok' : 'no');
     f.innerHTML = (ok ? '✅ صح' : '❌ الصح: ' + esc(it.w)) + '<br>' + esc(it.ar || '') + (it.ex && it.ex[0] ? '<br><span style="direction:ltr;display:block;text-align:left;margin-top:6px">' + esc(it.ex[0]) + '</span>' : '');
@@ -808,6 +806,102 @@
     $('quizResult').innerHTML = '<b>خلصت الجولة: ' + quiz.score + ' من ' + n + '</b><br>' + (pct >= 80 ? 'ممتاز! الكلمات دي بقت معاكي.' : pct >= 50 ? 'كويس. اللي غلطتي فيه رجع لقائمة الصعب.' : 'محصلش مشكلة، هنعيدهم تاني مع بعض.');
   }
 
+  /* ---------------- revision + progress ---------------- */
+  var INTERVALS = [1, 3, 7, 21, 60, 120];
+  function dayKey(t) { var d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function logAnswer(ok) {
+    state.log = state.log || {};
+    var k = dayKey(Date.now());
+    state.log[k] = state.log[k] || { r: 0, w: 0 };
+    if (ok) state.log[k].r++; else state.log[k].w++;
+  }
+  function markAnswer(it, ok) {
+    it.qRight = (it.qRight || 0) + (ok ? 1 : 0);
+    it.qWrong = (it.qWrong || 0) + (ok ? 0 : 1);
+    if (ok) {
+      it.stage = Math.min((it.stage || 0) + 1, INTERVALS.length);
+      it.due = Date.now() + INTERVALS[Math.min(it.stage - 1, INTERVALS.length - 1)] * 86400000;
+      if (it.stage >= 3) it.learned = true;
+    } else {
+      it.stage = 0;
+      it.due = Date.now() + 10 * 60000;
+      it.difficult = true;
+      it.learned = false;
+    }
+    logAnswer(ok);
+    save();
+  }
+  function dueItems() {
+    var now = Date.now();
+    return state.items.filter(function (it) { return !it.due || it.due <= now; });
+  }
+  function renderProgress() {
+    var total = state.items.length;
+    var learned = state.items.filter(function (x) { return x.learned; }).length;
+    var hard = state.items.filter(function (x) { return x.difficult; }).length;
+    var due = dueItems().length;
+    var r = 0, w = 0;
+    state.items.forEach(function (x) { r += x.qRight || 0; w += x.qWrong || 0; });
+    var acc = (r + w) ? Math.round(r * 100 / (r + w)) : 0;
+    var days = Object.keys(state.log || {}).sort().slice(-7);
+    var maxv = 1;
+    days.forEach(function (d) { var v = state.log[d].r + state.log[d].w; if (v > maxv) maxv = v; });
+    var bars = days.map(function (d) {
+      var v = state.log[d].r + state.log[d].w;
+      return '<i class="' + (v ? 'on' : '') + '" style="height:' + Math.max(6, Math.round(v * 60 / maxv)) + 'px" title="' + d + '"></i>';
+    }).join('');
+    $('progBox').innerHTML =
+      '<div class="statgrid">' +
+      '<div class="stat"><b>' + total + '</b><span>كلمة عندك</span></div>' +
+      '<div class="stat"><b>' + learned + '</b><span>اتعلمتها</span></div>' +
+      '<div class="stat"><b>' + due + '</b><span>مستنية مراجعة</span></div>' +
+      '<div class="stat"><b>' + acc + '%</b><span>نسبة الإجابات الصح</span></div>' +
+      '<div class="stat"><b>' + hard + '</b><span>كلمات صعبة</span></div>' +
+      '<div class="stat"><b>' + (r + w) + '</b><span>إجابة في التمارين</span></div>' +
+      '</div>' +
+      '<div class="sec" style="border-top:1px solid var(--hair);padding-top:12px"><h3 style="font-size:14px;color:#585254;margin:0 0 4px">آخر ٧ أيام</h3><div class="bars">' + bars + '</div></div>';
+  }
+  function reviewDue() {
+    var pool = dueItems().filter(function (it) { return it.ar; });
+    if (pool.length < 4) { toast('مفيش كلمات مستنية مراجعة دلوقتي. اعملي جولة من «تمارين».'); return; }
+    quiz.mode = 'word2ar';
+    quiz.hard = false;
+    quiz.qs = shuffle(pool).slice(0, 8).map(function (it) { return { item: it, kind: (it.art ? 'pic2word' : 'word2ar') }; });
+    quiz.i = 0; quiz.score = 0; quiz.answered = false;
+    $('quizIntro').classList.add('hidden');
+    $('quizDone').classList.add('hidden');
+    $('quizBox').classList.remove('hidden');
+    showView('quiz');
+    renderQuestion();
+  }
+  function drainInbox() {
+    var q = [];
+    try { q = JSON.parse(localStorage.getItem('sf.vocab.inbox') || '[]'); } catch (e) { q = []; }
+    if (!q.length) return;
+    localStorage.removeItem('sf.vocab.inbox');
+    var added = 0;
+    q.forEach(function (x) {
+      var w = String(x.w || '').trim();
+      if (!w) return;
+      if (state.items.some(function (it) { return it.w.toLowerCase() === w.toLowerCase(); })) return;
+      state.items.push({
+        id: uid(), w: w, type: w.indexOf(' ') > 0 ? 'phrase' : 'word', pos: '', ar: '', def: '', ipa: '', guide: '',
+        ex: [], col: [], syn: [], scene: '', art: null, note: x.note || '', collection: 'mine', cats: [],
+        favorite: false, learned: false, added: Date.now(), seen: 0
+      });
+      added++;
+      enrich(w).then(function (e) {
+        var it = state.items.filter(function (z) { return z.w.toLowerCase() === w.toLowerCase(); })[0];
+        if (!it) return;
+        it.ar = e.ar || it.ar; it.def = e.def || it.def; it.pos = e.pos || it.pos;
+        it.ipa = e.ipa || it.ipa; it.guide = e.guide || it.guide; it.ex = e.ex || []; it.syn = e.syn || [];
+        it.scene = e.scene || ''; it.art = e.art || null;
+        save(); renderList();
+      });
+    });
+    if (added) { save(); toast('وصلتلك ' + added + ' كلمة من التمرين، بجهّز كروتها'); }
+  }
+
   /* ---------------- wire up ---------------- */
   function wire() {
     $('tabMine').onclick = function () { showView('mine'); };
@@ -815,6 +909,8 @@
     $('tabCols').onclick = function () { showView('cols'); };
     $('tabMaps').onclick = function () { showView('maps'); };
     $('tabQuiz').onclick = function () { showView('quiz'); };
+    $('tabProg').onclick = function () { showView('prog'); };
+    $('progReview').onclick = reviewDue;
     $('mapCol').onchange = renderMaps;
     $('mapBuild').onclick = renderMaps;
     $('quizModes').innerHTML = QMODES.map(function (m) { return '<button class="chip-btn" type="button" data-mode="' + m[0] + '" aria-current="' + (m[0] === quiz.mode) + '">' + m[1] + '</button>'; }).join('');
@@ -868,9 +964,11 @@
     wire();
     renderFilters();
     renderList();
+    if (!fresh) drainInbox();
     if (fresh || !state.seeded) {
       seed().then(function (ok) {
         if (ok) { renderFilters(); renderList(); }
+        drainInbox();
       });
     }
   }
