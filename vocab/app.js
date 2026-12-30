@@ -508,6 +508,7 @@
   /* ---------------- practice: say it, write it, and your own sentence ---------------- */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = null;
+  var micTimer = null;
 
   function lev(a, b) {
     a = String(a); b = String(b);
@@ -579,6 +580,7 @@
         rec.maxAlternatives = 3;
         rec.continuous = false;
         rec.onresult = function (e) {
+          clearTimeout(micTimer);
           for (var i = 0; i < e.results.length; i++) {
             for (var j = 0; j < e.results[i].length; j++) got += ' ' + e.results[i][j].transcript;
           }
@@ -596,11 +598,24 @@
           got = '';
         };
         rec.onend = function () {
+          clearTimeout(micTimer);
           btn.disabled = false;
           if (got.trim()) judgeWord(got, 'voice');
           else if ($('pracFeed').classList.contains('hidden')) pracSay('مسمعتش حاجة. جرّبي تاني، أو اكتبي الكلمة.', 'no');
         };
         rec.start();
+        // a recogniser that never reports back must not leave the card stuck on
+        // «بسمعك»: give it 9s, then stop it and say what to do.
+        clearTimeout(micTimer);
+        micTimer = setTimeout(function () {
+          if (!rec) return;
+          try { rec.abort(); } catch (e) {}
+          rec = null;
+          btn.disabled = false;
+          if (String($('pracFeed').textContent || '').indexOf('بسمعك') === 0) {
+            pracSay('مسمعتش حاجة. اتأكدي إن المايك مسموح للتطبيق، أو اكتبي الكلمة في الخانة تحت.', 'no');
+          }
+        }, 9000);
       } catch (err) {
         btn.disabled = false;
         pracSay('الصوت مش راضي يشتغل. اكتبي الكلمة في الخانة تحت.', 'no');
@@ -750,6 +765,7 @@
     if (art) { art.classList.remove('loading'); if (art._blobUrl) { try { URL.revokeObjectURL(art._blobUrl); } catch (e) {} art._blobUrl = null; } }
     var n = $('artNote'); if (n) n.classList.add('hidden');
     $('prac').classList.add('hidden');
+    clearTimeout(micTimer);
     if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
     $('card').classList.remove('open');
     document.body.style.overflow = '';
