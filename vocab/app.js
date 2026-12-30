@@ -655,8 +655,18 @@
   }
   function repSentence() {
     if (!cur) return '';
-    if (cur.ex && cur.ex.length) return cur.ex[0];
-    return 'I want to use the word ' + cur.w + ' today.';
+    var best = '';
+    (cur.ex || []).forEach(function (e) {
+      var n = String(e).split(/\s+/).length;
+      if (n >= 4 && String(e).length > best.length) best = String(e);
+    });
+    if (best) return best;
+    var w = String(cur.w || '').replace(/^to\s+/, '');
+    var pos = String(cur.pos || '').toLowerCase();
+    if (pos.indexOf('verb') === 0 || /^to\s/.test(String(cur.w || ''))) return 'I ' + w + ' it every day.';
+    if (pos.indexOf('adj') === 0) return 'It is very ' + w + ' today.';
+    if (pos.indexOf('adv') === 0) return 'She did it ' + w + '.';
+    return 'This is a ' + w + '.';
   }
   function paintRep() {
     var box = $('repSentence');
