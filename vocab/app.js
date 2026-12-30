@@ -144,7 +144,10 @@
       })
       .catch(function () { return ''; });
   }
-  function cleanAr(t) { return String(t).replace(/\s*,\s*/g, '، ').trim(); }
+  function cleanAr(t) {
+    var parts = String(t).split(/\s*[,;]\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+    return parts.slice(0, 2).join('، ');
+  }
 
   // Wiktionary: the part of speech and definition we trust most.
   function wikiDef(word) {
@@ -202,7 +205,7 @@
         var m = seg.match(/\/[^\/<>\s]{2,32}\//g) || [];
         var c = m.map(goodIpa).filter(Boolean);
         if (!c.length) return '';
-        return c.filter(function (x) { return /[ɚɝ]/.test(x); })[0] || c[0];
+        return c.filter(function (x) { return /[ɚɝ]/.test(x); })[0] || c.filter(function (x) { return /oʊ/.test(x); })[0] || c[c.length - 1];
       }).catch(function () { return ''; });
   }
   function datamuse(word) {
@@ -234,7 +237,7 @@
 
   var IPA = [['ɚ', 'er'], ['ɝ', 'ur'], ['ɐ', 'uh'], ['ɾ', 't'], ['ʔ', ''], ['ː', ''], ['ˑ', ''], ['ɡ', 'g'], ['ʧ', 'ch'], ['ʤ', 'j'], ['ʰ', ''], ['˞', 'r'],
     ['tʃ', 'ch'], ['dʒ', 'j'], ['ʃ', 'sh'], ['ʒ', 'zh'], ['θ', 'th'], ['ð', 'th'], ['ŋ', 'ng'],
-    ['aɪ', 'y'], ['aʊ', 'ow'], ['eɪ', 'ay'], ['ɔɪ', 'oy'], ['oʊ', 'oh'], ['iː', 'ee'], ['uː', 'oo'],
+    ['aɪ', 'y'], ['aʊ', 'ow'], ['eɪ', 'ay'], ['ɔɪ', 'oy'], ['oʊ', 'oh'], ['əʊ', 'oh'], ['eə', 'air'], ['ɪə', 'eer'], ['ʊə', 'oor'], ['iː', 'ee'], ['uː', 'oo'],
     ['ɑː', 'ah'], ['ɔː', 'aw'], ['ɜːr', 'ur'], ['ɜː', 'ur'], ['ər', 'er'], ['ɪr', 'eer'], ['ʊr', 'oor'],
     ['æ', 'a'], ['ə', 'uh'], ['ɪ', 'i'], ['ʊ', 'u'], ['ʌ', 'u'], ['ɛ', 'e'], ['ɒ', 'o'], ['ɔ', 'aw'],
     ['ɑ', 'ah'], ['ɜ', 'ur'], ['i', 'ee'], ['u', 'oo'], ['e', 'e'], ['o', 'oh'], ['a', 'a'],
@@ -267,7 +270,9 @@
       // part of speech: Wiktionary first, then Datamuse's tags, then the other dictionary
       out.pos = (wd && wd.pos) || dm.pos || (POS_OK[dd.pos] ? dd.pos : '') || '';
       out.def = (wd && wd.def) || dd.def || dm.def || '';
-      out.ex = ((wd && wd.ex && wd.ex.length) ? wd.ex : (dd.ex || [])).slice(0, 2);
+      var exAll = ((wd && wd.ex && wd.ex.length) ? wd.ex : []).concat(dd.ex || []);
+      var seenEx = {};
+      out.ex = exAll.filter(function (e) { var k = String(e).toLowerCase().trim(); if (!k || seenEx[k]) return false; seenEx[k] = 1; return true; }).slice(0, 2);
       out.syn = (dm.syn && dm.syn.length ? dm.syn : (dd.syn || [])).slice(0, 5);
       out.col = [];
       out.ipa = goodIpa(dd.ipa) || '';
