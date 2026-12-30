@@ -601,16 +601,189 @@
   /* ---------------- views ---------------- */
   function showView(v) {
     view = v;
-    ['mine', 'add', 'cols'].forEach(function (k) {
+    ['mine', 'add', 'cols', 'maps', 'quiz'].forEach(function (k) {
       $('view' + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== v);
     });
     $('tabMine').setAttribute('aria-selected', v === 'mine');
     $('tabAdd').setAttribute('aria-selected', v === 'add');
     $('tabCols').setAttribute('aria-selected', v === 'cols');
+    $('tabMaps').setAttribute('aria-selected', v === 'maps');
+    $('tabQuiz').setAttribute('aria-selected', v === 'quiz');
     $('fab').classList.toggle('hidden', v !== 'mine');
     if (v === 'cols') renderCols();
+    if (v === 'maps') { fillCollections($('mapCol')); if (filter.kind.indexOf('col:') === 0) $('mapCol').value = filter.kind.slice(4); renderMaps(); }
     if (v === 'add') { fillCollections($('colSelect')); setTimeout(function () { $('wInput').focus(); }, 120); }
     window.scrollTo(0, 0);
+  }
+
+  /* ---------------- mind maps ---------------- */
+  var THEMES = [
+    ['سفر', ['travel', 'trip', 'flight', 'airport', 'hotel', 'beach', 'route', 'cable car', 'mediterranean', 'luggage', 'road']],
+    ['شغل وفلوس', ['work', 'job', 'deadline', 'meeting', 'salary', 'afford', 'refund', 'issue', 'submit', 'partner', 'make a living', 'price', 'money', 'income']],
+    ['مشاعر', ['nervous', 'guilty', 'jealous', 'proud', 'embarrass', 'grateful', 'disappointed', 'ick', 'delulu', 'glorious', 'exhausted', 'feel']],
+    ['دراسة ولغة', ['study', 'exam', 'scholar', 'plateau', 'improve', 'practice', 'focus', 'participate', 'learn', 'word']],
+    ['ناس وعلاقات', ['friend', 'family', 'hypocrite', 'generous', 'rude', 'polite', 'selfish', 'trust', 'accuse', 'insist', 'apologise', 'admire', 'cherish']],
+    ['بيت وأكل', ['oven', 'bakery', 'kettle', 'bread', 'food', 'kitchen', 'cook']],
+    ['وقت', ['deadline', 'decade', 'temporary', 'eventually', 'gradually', 'reschedule', 'confirm', 'once in a blue moon']],
+    ['طبيعة ومدينة', ['sea', 'mountain', 'grass', 'weather', 'road', 'route', 'city', 'village', 'touch grass']]
+  ];
+  function themeOf(it) {
+    var hay = (it.w + ' ' + (it.ar || '') + ' ' + (it.def || '')).toLowerCase();
+    for (var i = 0; i < THEMES.length; i++) {
+      for (var k = 0; k < THEMES[i][1].length; k++) if (hay.indexOf(THEMES[i][1][k]) >= 0) return THEMES[i][0];
+    }
+    return '';
+  }
+  var MAP_COLORS = ['#f2ecfb', '#fdeef4', '#fdf6e3', '#eaf5f0', '#eef4fd', '#f7efe9', '#f0f7ea', '#fdeaea'];
+  function renderMaps() {
+    var box = $('mapBox');
+    var colId = $('mapCol').value || 'mine';
+    var items = state.items.filter(function (x) { return x.collection === colId; });
+    if (!items.length) { box.innerHTML = '<div class="empty"><b>مفيش كلمات في المجموعة دي</b>ضيفي كلمات الأول.</div>'; return; }
+    var groups = {};
+    items.forEach(function (it) {
+      var key = (it.cats && it.cats.length) ? it.cats[0] : (themeOf(it) || (it.pos === 'verb' ? 'أفعال' : it.pos === 'adjective' ? 'صفات' : it.pos === 'noun' ? 'أسماء' : 'تعبيرات وجمل'));
+      (groups[key] = groups[key] || []).push(it);
+    });
+    var keys = Object.keys(groups).sort(function (a, b) { return groups[b].length - groups[a].length; });
+    var html = '<div class="mapcenter">' + esc(colName(colId)) + '<small>' + items.length + ' كلمة · ' + keys.length + ' فرع</small></div>';
+    keys.forEach(function (k, i) {
+      var c = MAP_COLORS[i % MAP_COLORS.length];
+      html += '<div class="branch" style="background:' + c + '"><h4>' + esc(k) + ' <span style="font-weight:400;font-size:12px;color:#6b6567">(' + groups[k].length + ')</span></h4><div class="bleaves">';
+      groups[k].forEach(function (it) {
+        html += '<button class="bleaf" type="button" data-id="' + esc(it.id) + '"><span class="bt" data-art="' + esc(it.id) + '"></span><b>' + esc(it.w) + '</b><span>' + esc(it.ar || '') + '</span></button>';
+      });
+      html += '</div></div>';
+    });
+    box.innerHTML = html;
+    Array.prototype.forEach.call(box.querySelectorAll('.bleaf'), function (b) {
+      b.onclick = function () { openCard(b.getAttribute('data-id')); };
+      var th = b.querySelector('.bt');
+      var it = state.items.filter(function (x) { return x.id === b.getAttribute('data-id'); })[0];
+      if (!it) return;
+      if (it.art) paintTile(th, it.art, it.w);
+      else idbGet('gen:' + String(it.w).toLowerCase()).then(function (blob) {
+        if (blob) paintBlob(th, blob); else th.style.backgroundImage = 'url("' + placeholderUrl(it.w) + '")';
+      });
+    });
+  }
+
+  /* ---------------- exercises ---------------- */
+  var QMODES = [['pic2word', 'صورة ← كلمة'], ['word2pic', 'كلمة ← صورة'], ['word2ar', 'كلمة ← عربي'], ['word2def', 'كلمة ← معنى'], ['cloze', 'أكمل الجملة']];
+  var quiz = { mode: 'pic2word', qs: [], i: 0, score: 0, hard: false, answered: false };
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function quizPool() {
+    return state.items.filter(function (it) { return it.ar && (it.art || it.def); });
+  }
+  function distractorOptions(pool, item, n) {
+    var same = pool.filter(function (x) { return x.id !== item.id && x.pos && x.pos === item.pos; });
+    var rest = pool.filter(function (x) { return x.id !== item.id && x.pos !== item.pos; });
+    return shuffle(same).concat(shuffle(rest)).slice(0, n);
+  }
+  function buildQuestions(mode, hardOnly) {
+    var pool = quizPool();
+    if (hardOnly) {
+      var hard = pool.filter(function (x) { return x.difficult; });
+      if (hard.length >= 4) pool = hard;
+    }
+    var picks = shuffle(pool).slice(0, 8);
+    var qs = [];
+    picks.forEach(function (it) {
+      var m = mode;
+      if (m === 'cloze') {
+        var ex = (it.ex || []).filter(function (e) { return new RegExp('\\b' + it.w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(e); })[0];
+        if (!ex) m = 'word2ar';
+        else return qs.push({ item: it, kind: 'cloze', sentence: ex });
+      }
+      if (m === 'pic2word' && !it.art) m = 'word2ar';
+      if (m === 'word2pic' && !it.art) m = 'word2ar';
+      if (m === 'word2def' && !it.def) m = 'word2ar';
+      qs.push({ item: it, kind: m });
+    });
+    return qs;
+  }
+  function startQuiz(mode, hardOnly) {
+    quiz.mode = mode || quiz.mode;
+    quiz.hard = !!hardOnly;
+    quiz.qs = buildQuestions(quiz.mode, quiz.hard);
+    quiz.i = 0; quiz.score = 0; quiz.answered = false;
+    if (!quiz.qs.length) { toast('محتاجة كلمات فيها صور أو معاني الأول'); return; }
+    $('quizIntro').classList.add('hidden');
+    $('quizDone').classList.add('hidden');
+    $('quizBox').classList.remove('hidden');
+    renderQuestion();
+  }
+  function renderQuestion() {
+    var q = quiz.qs[quiz.i];
+    if (!q) return finishQuiz();
+    quiz.answered = false;
+    $('qCount').textContent = (quiz.i + 1) + ' / ' + quiz.qs.length;
+    $('qScore').textContent = '✅ ' + quiz.score;
+    $('qFeed').classList.add('hidden');
+    $('qNext').classList.add('hidden');
+    var stem = $('qStem'), opts = $('qOpts');
+    stem.innerHTML = ''; opts.innerHTML = '';
+    var it = q.item;
+    var opts4 = shuffle([it].concat(distractorOptions(quizPool(), it, 3)));
+    var showPic = function (el, item) { if (item.art) paintTile(el, item.art, item.w); else idbGet('gen:' + String(item.w).toLowerCase()).then(function (b) { if (b) paintBlob(el, b); else el.style.backgroundImage = 'url("' + placeholderUrl(item.w) + '")'; }); };
+    if (q.kind === 'pic2word') {
+      var pic = document.createElement('div'); pic.className = 'qimg'; showPic(pic, it); stem.appendChild(pic);
+      var hint = document.createElement('div'); hint.style.cssText = 'margin-top:10px;font-size:15px;color:#585254'; hint.textContent = 'الكلمة اللي في الصورة؟'; stem.appendChild(hint);
+      opts4.forEach(function (o) { var b = document.createElement('button'); b.className = 'opt'; b.type = 'button'; b.textContent = o.w; b.onclick = function () { answer(b, o, it); }; opts.appendChild(b); });
+    } else if (q.kind === 'word2pic') {
+      var w = document.createElement('div'); w.innerHTML = '<span class="big">' + esc(it.w) + '</span>'; stem.appendChild(w);
+      opts4.forEach(function (o) {
+        var b = document.createElement('button'); b.className = 'opt pic'; b.type = 'button'; showPic(b, o);
+        b.onclick = function () { answer(b, o, it); }; opts.appendChild(b);
+      });
+    } else if (q.kind === 'cloze') {
+      var blank = String(q.sentence).replace(new RegExp(it.w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '_____');
+      stem.innerHTML = '<div style="direction:ltr;text-align:left;font-size:17px;line-height:1.6">' + esc(blank) + '</div>';
+      opts4.forEach(function (o) { var b = document.createElement('button'); b.className = 'opt'; b.type = 'button'; b.textContent = o.w; b.onclick = function () { answer(b, o, it); }; opts.appendChild(b); });
+    } else {
+      var stemTxt = document.createElement('div'); stemTxt.innerHTML = '<span class="big">' + esc(it.w) + '</span>';
+      stem.appendChild(stemTxt);
+      opts4.forEach(function (o) {
+        var b = document.createElement('button'); b.className = 'opt'; b.type = 'button';
+        b.textContent = q.kind === 'word2ar' ? o.ar : (o.def || o.ar);
+        b.style.direction = q.kind === 'word2ar' ? 'rtl' : 'ltr';
+        b.style.fontSize = '15px';
+        b.onclick = function () { answer(b, o, it); }; opts.appendChild(b);
+      });
+    }
+  }
+  function answer(btn, chosen, it) {
+    if (quiz.answered) return;
+    quiz.answered = true;
+    var ok = chosen.id === it.id;
+    Array.prototype.forEach.call($('qOpts').querySelectorAll('.opt'), function (b) {
+      b.disabled = true;
+      if (b.textContent === it.w || b.textContent === it.ar || b.textContent === (it.def || '')) b.classList.add('correct');
+    });
+    if (ok) { quiz.score++; btn.classList.add('correct'); }
+    else btn.classList.add('wrong');
+    it.qRight = (it.qRight || 0) + (ok ? 1 : 0);
+    it.qWrong = (it.qWrong || 0) + (ok ? 0 : 1);
+    if (!ok) it.difficult = true;
+    else if (it.qRight >= 3) it.difficult = false;
+    save();
+    var f = $('qFeed');
+    f.className = 'qfeed ' + (ok ? 'ok' : 'no');
+    f.innerHTML = (ok ? '✅ صح' : '❌ الصح: ' + esc(it.w)) + '<br>' + esc(it.ar || '') + (it.ex && it.ex[0] ? '<br><span style="direction:ltr;display:block;text-align:left;margin-top:6px">' + esc(it.ex[0]) + '</span>' : '');
+    f.classList.remove('hidden');
+    $('qScore').textContent = '✅ ' + quiz.score;
+    var nb = $('qNext');
+    nb.classList.remove('hidden');
+    nb.textContent = (quiz.i + 1 >= quiz.qs.length) ? 'النتيجة' : 'اللي بعده';
+    nb.onclick = function () { quiz.i++; if (quiz.i >= quiz.qs.length) finishQuiz(); else renderQuestion(); };
+    speak(it.w, 0.95);
+  }
+  function finishQuiz() {
+    $('quizBox').classList.add('hidden');
+    $('quizDone').classList.remove('hidden');
+    var n = quiz.qs.length || 1;
+    var pct = Math.round(quiz.score * 100 / n);
+    $('quizResult').innerHTML = '<b>خلصت الجولة: ' + quiz.score + ' من ' + n + '</b><br>' + (pct >= 80 ? 'ممتاز! الكلمات دي بقت معاكي.' : pct >= 50 ? 'كويس. اللي غلطتي فيه رجع لقائمة الصعب.' : 'محصلش مشكلة، هنعيدهم تاني مع بعض.');
   }
 
   /* ---------------- wire up ---------------- */
@@ -618,6 +791,20 @@
     $('tabMine').onclick = function () { showView('mine'); };
     $('tabAdd').onclick = function () { showView('add'); };
     $('tabCols').onclick = function () { showView('cols'); };
+    $('tabMaps').onclick = function () { showView('maps'); };
+    $('tabQuiz').onclick = function () { showView('quiz'); };
+    $('mapCol').onchange = renderMaps;
+    $('mapBuild').onclick = renderMaps;
+    $('quizModes').innerHTML = QMODES.map(function (m) { return '<button class="chip-btn" type="button" data-mode="' + m[0] + '" aria-current="' + (m[0] === quiz.mode) + '">' + m[1] + '</button>'; }).join('');
+    Array.prototype.forEach.call($('quizModes').querySelectorAll('button'), function (b) {
+      b.onclick = function () {
+        quiz.mode = b.getAttribute('data-mode');
+        Array.prototype.forEach.call($('quizModes').querySelectorAll('button'), function (x) { x.setAttribute('aria-current', x === b); });
+      };
+    });
+    $('quizStart').onclick = function () { startQuiz(quiz.mode, false); };
+    $('quizAgain').onclick = function () { startQuiz(quiz.mode, false); };
+    $('quizHard').onclick = function () { startQuiz(quiz.mode, true); };
     $('fab').onclick = function () { showView('add'); };
     $('q').oninput = function () { filter.q = $('q').value; renderList(); };
     $('addBtn').onclick = addWord;

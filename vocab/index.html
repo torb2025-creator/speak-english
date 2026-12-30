@@ -79,6 +79,32 @@ button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);borde
 .colitem .cn{flex:1;font-weight:700}
 .colitem .cc{font-size:13px;color:var(--ink2)}
 .delbtn{background:none;border:0;color:var(--red);font:inherit;font-size:14px;cursor:pointer;padding:6px 4px}
+
+/* mind map */
+.mapwrap{border:1px solid var(--hair);border-radius:18px;padding:14px;background:#fff}
+.mapcenter{background:var(--purple);color:#fff;border-radius:16px;padding:12px 16px;text-align:center;font-weight:700;font-size:17px;margin-bottom:6px}
+.mapcenter small{display:block;font-weight:400;font-size:12px;opacity:.85;margin-top:2px}
+.branch{margin-top:14px;border-radius:14px;padding:10px 12px;position:relative}
+.branch h4{margin:0 0 8px;font-size:15px}
+.bleaves{display:flex;flex-wrap:wrap;gap:8px}
+.bleaf{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:4px 10px 4px 4px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink);min-height:40px}
+.bleaf .bt{width:30px;height:30px;border-radius:50%;background-size:cover;background-position:center;flex:0 0 30px;background-color:var(--soft)}
+.bleaf b{direction:ltr;font-weight:700}
+.bleaf span{font-size:12px;color:var(--ink2)}
+/* quiz */
+.qbar{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);margin-bottom:10px}
+#qStem{font-size:19px;line-height:1.5;margin-bottom:14px;text-align:center}
+#qStem .big{direction:ltr;font-size:30px;font-weight:700;display:block;margin:8px 0}
+#qStem img,#qStem .qimg{width:100%;max-width:280px;aspect-ratio:1/1;margin:0 auto;border-radius:18px;background:var(--purple-soft);background-size:cover;background-position:center;display:block}
+#qOpts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{border:1px solid var(--hair);background:#fff;border-radius:14px;min-height:60px;padding:10px;font:inherit;font-size:16px;cursor:pointer;color:var(--ink);display:flex;align-items:center;justify-content:center;text-align:center;direction:ltr}
+.opt.pic{aspect-ratio:1/1;padding:0;background-size:cover;background-position:center;background-color:var(--soft);border:2px solid var(--hair)}
+.opt.correct{border-color:var(--green);background:#eaf5f0}
+.opt.wrong{border-color:var(--red);background:#fbeceb}
+.opt[disabled]{opacity:.85}
+.qfeed{margin-top:14px;border-radius:14px;padding:12px;font-size:15px;line-height:1.6}
+.qfeed.ok{background:#eaf5f0;color:#1f5a45}
+.qfeed.no{background:#fbeceb;color:#8f1f27}
 </style>
 </head>
 <body>
@@ -92,6 +118,8 @@ button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);borde
     <button class="tab" role="tab" id="tabMine" aria-selected="true">كلماتي</button>
     <button class="tab" role="tab" id="tabAdd" aria-selected="false">+ كلمة</button>
     <button class="tab" role="tab" id="tabCols" aria-selected="false">المجموعات</button>
+    <button class="tab" role="tab" id="tabMaps" aria-selected="false">خرايط</button>
+    <button class="tab" role="tab" id="tabQuiz" aria-selected="false">تمارين</button>
   </div>
 
   <section id="viewMine">
@@ -134,6 +162,36 @@ button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);borde
   </section>
 </div>
 
+<section id="viewMaps" class="hidden">
+  <div class="row" style="margin-bottom:14px">
+    <select id="mapCol"></select>
+    <button class="ghost" id="mapBuild" type="button">اعملي الخريطة</button>
+  </div>
+  <div id="mapBox"></div>
+</section>
+
+<section id="viewQuiz" class="hidden">
+  <div id="quizIntro">
+    <div class="note" style="margin-bottom:14px">تمارين بالصور والكلمات اللي عندك. كل جولة ٨ أسئلة، واللي بتغلطي فيه بيرجعلك تاني في جولة تانية.</div>
+    <div class="chips" id="quizModes"></div>
+    <button class="primary" id="quizStart" type="button" style="margin-top:8px">ابدأي الجولة</button>
+  </div>
+  <div id="quizBox" class="hidden">
+    <div class="qbar"><span id="qCount">1 / 8</span><span id="qScore">0</span></div>
+    <div id="qStem"></div>
+    <div id="qOpts"></div>
+    <div id="qFeed" class="qfeed hidden"></div>
+    <button class="primary hidden" id="qNext" type="button" style="margin-top:14px">اللي بعده</button>
+  </div>
+  <div id="quizDone" class="hidden">
+    <div class="note" id="quizResult"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="quizAgain" type="button">جولة تانية</button>
+      <button class="ghost" id="quizHard" type="button">درّبيني في اللي بغلط فيه</button>
+    </div>
+  </div>
+</section>
+
 <button class="fab" id="fab" type="button">+ كلمة</button>
 
 <div class="card" id="card" role="dialog" aria-modal="true">
@@ -171,6 +229,6 @@ button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);borde
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
