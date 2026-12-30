@@ -287,7 +287,7 @@
             return r.text().then(function (t) {
               var m = /Retry after (\d+)s/.exec(t);
               var wait = m ? Math.min(parseInt(m[1], 10), 60) : 25;
-              if (n < 1) {
+              if (n < 3) {
                 say('الصورة هتظهر لوحدها كمان ' + (wait + 1) + ' ثانية… سيبي الكارت مفتوح');
                 setTimeout(function () { attempt(n + 1); }, (wait + 1) * 1000);
               } else {
@@ -396,7 +396,8 @@
     $('cardPos').textContent = it.pos || '';
     $('cardPos').style.display = it.pos ? 'inline-block' : 'none';
     $('cardIpa').textContent = it.ipa || '';
-    $('cardGuide').textContent = (it.guide && /[aeiouy]/i.test(it.guide) && it.guide.length >= 3) ? 'نطق تقريبي: ' + it.guide : '';
+    var gv = (String(it.guide || '').match(/[aeiouy]/gi) || []).length;
+    $('cardGuide').textContent = (it.guide && gv >= 2 && it.guide.length >= 4) ? 'نطق تقريبي: ' + it.guide : '';
     $('cardAr').textContent = it.ar || '…';
     $('cardDef').textContent = it.def || '—';
     $('secDef').classList.toggle('hidden', !it.def);
@@ -417,6 +418,7 @@
     $('artNote').classList.add('hidden');
     if (it.art) paintTile(art, it.art, it.w);
     else generatedArt(it, art);
+    art.onclick = function () { if (!cur) return; if (cur.art) { speak(cur.w); return; } generatedArt(cur, art); };
     $('card').classList.add('open');
     document.body.style.overflow = 'hidden';
   }
