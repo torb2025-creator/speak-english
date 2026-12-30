@@ -1476,6 +1476,9 @@ footer{color:var(--ink2);font-size:13px;line-height:1.8;margin-top:26px;border-t
   renderDrill();
 })();
 </script>
+<script>
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
+</script>
 </body>
 </html>
 
