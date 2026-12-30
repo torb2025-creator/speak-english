@@ -368,6 +368,28 @@
     });
   }
 
+  function tileInto(el, art, word) {
+    el.innerHTML = '';
+    el.style.background = 'transparent';
+    el.style.backgroundImage = 'none';
+    if (!art) {
+      el.style.backgroundImage = 'url("' + placeholderUrl(word) + '")';
+      el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center';
+      return;
+    }
+    sheetUrl(art[0] + 1).then(function (url) {
+      if (!url) {
+        el.style.backgroundImage = 'url("' + placeholderUrl(word) + '")';
+        el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center';
+        return;
+      }
+      var i = art[1], col = i % ART_COLS, row = Math.floor(i / ART_COLS);
+      el.style.position = 'relative';
+      el.style.overflow = 'hidden';
+      el.innerHTML = '<img alt="" src="' + url + '" style="position:absolute;max-width:none;width:' + (ART_COLS * 100) + '%;height:' + (ART_ROWS * 100) + '%;left:' + (-col * 100) + '%;top:' + (-row * 100) + '%;border-radius:0">';
+    });
+  }
+
   /* ---------------- seed ---------------- */
   function seed() {
     return timeoutFetch('words.json', 20000).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -725,7 +747,7 @@
     stem.innerHTML = ''; opts.innerHTML = '';
     var it = q.item;
     var opts4 = shuffle([it].concat(distractorOptions(quizPool(), it, 3)));
-    var showPic = function (el, item) { if (item.art) paintTile(el, item.art, item.w); else idbGet('gen:' + String(item.w).toLowerCase()).then(function (b) { if (b) paintBlob(el, b); else el.style.backgroundImage = 'url("' + placeholderUrl(item.w) + '")'; }); };
+    var showPic = function (el, item) { if (item.art) { tileInto(el, item.art, item.w); return; } idbGet('gen:' + String(item.w).toLowerCase()).then(function (b) { if (b) paintBlob(el, b); else el.style.backgroundImage = 'url("' + placeholderUrl(item.w) + '")'; }); };
     if (q.kind === 'pic2word') {
       var pic = document.createElement('div'); pic.className = 'qimg'; showPic(pic, it); stem.appendChild(pic);
       var hint = document.createElement('div'); hint.style.cssText = 'margin-top:10px;font-size:15px;color:#585254'; hint.textContent = 'الكلمة اللي في الصورة؟'; stem.appendChild(hint);
