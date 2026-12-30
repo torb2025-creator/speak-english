@@ -1,10 +1,10 @@
 /* Speak English — vocabulary page service worker */
-var VERSION = 'v4';
+var VERSION = 'v5';
 var CACHE = 'vocab-' + VERSION;
 var SHELL = [
   './',
   './index.html',
-  './app.js?v=16',
+  './app.js?v=17',
   './words.json',
   './manifest.webmanifest',
   './icon-192.png',
