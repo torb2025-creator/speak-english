@@ -145,7 +145,7 @@
       .catch(function () { return ''; });
   }
   function cleanAr(t) {
-    var parts = String(t).split(/\s*[,;]\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var parts = String(t).split(/\s*[,;،؛]\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
     return parts.slice(0, 2).join('، ');
   }
 
@@ -272,7 +272,14 @@
       out.def = (wd && wd.def) || dd.def || dm.def || '';
       var exAll = ((wd && wd.ex && wd.ex.length) ? wd.ex : []).concat(dd.ex || []);
       var seenEx = {};
-      out.ex = exAll.filter(function (e) { var k = String(e).toLowerCase().trim(); if (!k || seenEx[k]) return false; seenEx[k] = 1; return true; }).slice(0, 2);
+      var short = [], long = [];
+      exAll.forEach(function (e) {
+        var k = String(e).toLowerCase().trim();
+        if (!k || seenEx[k]) return;
+        seenEx[k] = 1;
+        if (k.length <= 100) short.push(String(e).trim()); else long.push(String(e).trim());
+      });
+      out.ex = short.concat(long).slice(0, 2);
       out.syn = (dm.syn && dm.syn.length ? dm.syn : (dd.syn || [])).slice(0, 5);
       out.col = [];
       out.ipa = goodIpa(dd.ipa) || '';
@@ -324,8 +331,9 @@
   function generatedArt(item, el) {
     var key = 'gen:' + String(item.w).toLowerCase();
     var note = $('artNote');
-    function say(msg) { if (note) { note.textContent = msg; note.classList.remove('hidden'); } }
-    function hideNote() { if (note) note.classList.add('hidden'); }
+    var done = false;
+    function say(msg) { if (done) return; if (note) { note.textContent = msg; note.classList.remove('hidden'); } }
+    function hideNote() { done = true; if (note) note.classList.add('hidden'); }
     idbGet(key).then(function (blob) {
       if (blob) { paintBlob(el, blob); hideNote(); return; }
       var scene = item.scene || ('a simple scene that shows the meaning of "' + item.w + '"' + (item.def ? ': ' + item.def : ''));
@@ -333,6 +341,7 @@
       el.classList.add('loading');
       say('بترسم الصورة…');
       (function attempt(n) {
+        if (done) return;
         timeoutFetch(url, 35000).then(function (r) {
           if (r.status === 402 || r.status === 429) {
             return r.text().then(function (t) {
@@ -350,6 +359,7 @@
           if (!r.ok) throw new Error('gen');
           return r.blob();
         }).then(function (b) {
+          if (!b) return;
           return idbPut(key, b).then(function () { paintBlob(el, b); hideNote(); });
         }).catch(function () {
           if (!note || note.classList.contains('hidden')) say('مفيش صورة للكلمة دي دلوقتي. جرّبي تاني بعدين.');
