@@ -2,7 +2,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var LS = 'sf.vocab.v2';
-  var ART_COLS = 6, ART_ROWS = 6;
+  var ART_COLS = 6, ART_ROWS = 6, SHEET_V = '2';
   var STYLE = 'Educational cartoon illustration for an English vocabulary flashcard. Cute friendly cartoon characters, soft pastel colours (lavender, pink, yellow, mint), simple clean uncluttered background, flat modern vector style, thick soft outlines, warm friendly mood, square composition, one clear scene, no text, no letters, no words. Scene: ';
   var BUNDLED = {};      // lower word -> seed entry
   var state = null;
@@ -301,10 +301,10 @@
   function sheetUrl(n) {
     if (sheetCache[n]) return sheetCache[n];
     sheetCache[n] = (function () {
-      var key = 'sheet:' + n;
+      var key = 'sheet' + SHEET_V + ':' + n;
       return idbGet(key).then(function (blob) {
         if (blob) return URL.createObjectURL(blob);
-        return timeoutFetch('s' + n + '.webp', 25000).then(function (r) {
+        return timeoutFetch('s' + n + '.webp?v=' + SHEET_V, 25000).then(function (r) {
           if (!r.ok) throw new Error('sheet');
           return r.blob();
         }).then(function (b) { return idbPut(key, b).then(function () { return URL.createObjectURL(b); }); });
