@@ -499,6 +499,10 @@
     $('cardFlip').textContent = 'اقلب الكارت';
     var art = $('cardArt');
     $('artNote').classList.add('hidden');
+    art.innerHTML = '';
+    art.style.backgroundImage = 'url("' + placeholderUrl(it.w) + '")';
+    art.style.backgroundSize = 'cover';
+    art.style.backgroundPosition = 'center';
     if (it.art) paintTile(art, it.art, it.w);
     else generatedArt(it, art);
     art.onclick = function () { if (!cur) return; if (cur.art) { speak(cur.w); return; } generatedArt(cur, art); };
