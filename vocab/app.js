@@ -549,7 +549,10 @@
     $('pracFeed').classList.add('hidden');
     $('ownFeed').classList.add('hidden');
     renderMine();
+    paintRep();
     speak(cur.w, 0.9);
+    clearTimeout(practiceTimer);
+    practiceTimer = setTimeout(function () { if (cur) repSay(); }, 1900);
   }
   function judgeWord(text, source) {
     if (!cur) return;
@@ -628,6 +631,135 @@
       }, function () {
         btn.disabled = false;
         pracSay('المايك مقفول للتطبيق ده. من كروم: علامة القفل جنب العنوان ← المايكروفون ← السماح، وبعدها جرّبي تاني. أو اكتبي الكلمة في الخانة.', 'no');
+      });
+    } else go();
+  }
+
+  /* ---- repeat after me: model sentence, her voice, a percentage ---- */
+  function wordScore(target, heard) {
+    var T = norm(target).split(' ').filter(Boolean);
+    var H = norm(heard).split(' ').filter(Boolean);
+    var used = [], matched = 0, missing = [];
+    for (var j = 0; j < H.length; j++) used[j] = false;
+    T.forEach(function (tw) {
+      var best = -1, bestD = 99;
+      for (var j = 0; j < H.length; j++) {
+        if (used[j]) continue;
+        var d = lev(tw, H[j]);
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      var ok = best > -1 && (bestD === 0 || (tw.length >= 4 && bestD <= 1));
+      if (ok) { used[best] = true; matched++; } else missing.push(tw);
+    });
+    return { pct: T.length ? Math.round(matched * 100 / T.length) : 0, missing: missing, total: T.length };
+  }
+  function repSentence() {
+    if (!cur) return '';
+    if (cur.ex && cur.ex.length) return cur.ex[0];
+    return 'I want to use the word ' + cur.w + ' today.';
+  }
+  function paintRep() {
+    var box = $('repSentence');
+    if (box) box.textContent = repSentence();
+    var f = $('repFeed');
+    if (f) f.classList.add('hidden');
+  }
+  function repSay() {
+    if (!cur) return;
+    speak('كرري الجملة دي ورايا. ' + repSentence(), 0.85);
+  }
+  function repScore(heard) {
+    if (!cur) return;
+    var target = repSentence();
+    var res = wordScore(target, heard);
+    var f = $('repFeed');
+    var pct = res.pct;
+    var tone = pct >= 85 ? 'ok' : (pct >= 60 ? 'fix' : 'no');
+    var missed = res.missing.length ? '<div class="fine">اللي ناقص: ' + res.missing.map(function (m) { return '<b>' + esc(m) + '</b>'; }).join('، ') + '</div>' : '<div class="fine">كل الكلمات اتقالت.</div>';
+    f.className = 'repfeed ' + tone;
+    f.innerHTML = '<div class="pct">' + pct + '٪</div><div class="bar2"><span style="width:' + pct + '%"></span></div>' + missed +
+      '<div class="fine">اللي سمعته: ' + esc(heard) + '</div>' +
+      (pct < 85 ? '<button class="act go" id="repAgain" type="button">جرّبي تاني</button>' : '');
+    f.classList.remove('hidden');
+    var again = $('repAgain');
+    if (again) again.onclick = function () { repSay(); setTimeout(startRep, 2600); };
+    cur.rep = cur.rep || [];
+    cur.rep.push({ pct: pct, ts: Date.now() });
+    cur.repBest = Math.max(cur.repBest || 0, pct);
+    if (pct >= 85) { markAnswer(cur, true); } else { markAnswer(cur, false); }
+    save();
+    if (pct >= 85) speak('برافو', 0.95);
+  }
+  function startRep() {
+    if (!cur) return;
+    var btn = $('repRec');
+    if (!SR) { var f = $('repFeed'); f.className = 'repfeed no'; f.textContent = 'المتصفح ده مش بيدعم الكلام. اكتبي الجملة في الخانة تحت.'; f.classList.remove('hidden'); return; }
+    btn.disabled = true;
+    var got = '';
+    function go() {
+      try {
+        rec = new SR();
+        rec.lang = 'en-US';
+        rec.interimResults = false;
+        rec.maxAlternatives = 3;
+        rec.continuous = false;
+        rec.onresult = function (e) {
+          clearTimeout(micTimer);
+          for (var i = 0; i < e.results.length; i++) for (var j = 0; j < e.results[i].length; j++) got += ' ' + e.results[i][j].transcript;
+        };
+        rec.onerror = function (e) {
+          clearTimeout(micTimer);
+          btn.disabled = false;
+          var err = e && e.error;
+          var f = $('repFeed');
+          f.className = 'repfeed no';
+          f.textContent = (err === 'not-allowed' || err === 'service-not-allowed')
+            ? 'المايك مقفول. دوسي على علامة القفل جنب العنوان ← المايكروفون ← السماح، وبعدين سجلي تاني.'
+            : (err === 'no-speech' ? 'مسمعتش حاجة. جرّبي تاني واتكلمي أوضح.' : 'الصوت مش راضي يشتغل (' + (err || '') + ').');
+          f.classList.remove('hidden');
+          got = '';
+        };
+        rec.onend = function () {
+          clearTimeout(micTimer);
+          btn.disabled = false;
+          if (got.trim()) repScore(got.trim());
+          else {
+            var f = $('repFeed');
+            f.className = 'repfeed no';
+            f.textContent = 'مسمعتش حاجة. دوسي «سجلي» واتكلمي تاني.';
+            f.classList.remove('hidden');
+          }
+        };
+        rec.start();
+        clearTimeout(micTimer);
+        micTimer = setTimeout(function () {
+          if (!rec) return;
+          try { rec.abort(); } catch (e) {}
+          rec = null;
+          btn.disabled = false;
+          var f = $('repFeed');
+          if (f.classList.contains('hidden') || !got.trim()) {
+            f.className = 'repfeed no';
+            f.textContent = 'مسمعتش حاجة. اتأكدي إن المايك مسموح للتطبيق، وبعدين دوسي «سجلي» تاني.';
+            f.classList.remove('hidden');
+          }
+        }, 12000);
+      } catch (err) {
+        btn.disabled = false;
+        var f = $('repFeed');
+        f.className = 'repfeed no'; f.textContent = 'الصوت مش راضي يشتغل. جرّبي تاني.'; f.classList.remove('hidden');
+      }
+    }
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+        try { st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        go();
+      }, function () {
+        btn.disabled = false;
+        var f = $('repFeed');
+        f.className = 'repfeed no';
+        f.textContent = 'المايك مقفول للتطبيق ده. من كروم: علامة القفل جنب العنوان ← المايكروفون ← السماح، وبعدين سجلي تاني.';
+        f.classList.remove('hidden');
       });
     } else go();
   }
@@ -1217,6 +1349,8 @@
     $('pracCheck').onclick = function () { judgeWord($('pracInput').value, 'typed'); };
     $('pracInput').onkeydown = function (e) { if (e.key === 'Enter') judgeWord($('pracInput').value, 'typed'); };
     $('ownCheck').onclick = ownCheck;
+    $('repPlay').onclick = repSay;
+    $('repRec').onclick = startRep;
     window.addEventListener('online', flushOwn);
     document.addEventListener('visibilitychange', function () { if (document.hidden) stopSpeak(); });
     $('actFav').onclick = function () { if (!cur) return; cur.favorite = !cur.favorite; save(); $('actFav').setAttribute('aria-pressed', cur.favorite ? 'true' : 'false'); };
@@ -1271,5 +1405,6 @@
       });
     }
   }
+  window.__vocabTest = { score: wordScore, rep: function (t) { repScore(t); }, sentence: repSentence };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

@@ -142,6 +142,20 @@ button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);borde
 .mine.good{border-color:#cbe7d5}
 .mine.bad{border-color:#f3ccd2}
 .mine.wait{border-color:#f2e0b6}
+
+.rep{margin-top:14px;border-top:1px dashed #e2dbf0;padding-top:12px}
+.rep-lbl{font-size:14px;color:#585254;margin-bottom:6px}
+.rep-s{direction:ltr;text-align:left;font-size:17px;line-height:1.6;background:#fff;border:1px solid #ece7f6;border-radius:12px;padding:10px 12px;color:#251f21}
+.rep-row{display:flex;gap:8px;margin-top:10px}
+.repfeed{margin-top:10px;border-radius:12px;padding:12px;background:#fff;border:1px solid #ece7f6;font-size:15px;line-height:1.7}
+.repfeed.ok{background:#eef8f1;border-color:#cbe7d5}
+.repfeed.no{background:#fdeef0;border-color:#f3ccd2}
+.repfeed.fix{background:#fff8e8;border-color:#f2e0b6}
+.repfeed .pct{font-size:30px;font-weight:800;color:#6C3FB5;line-height:1}
+.repfeed .bar2{height:8px;background:#efe9f8;border-radius:99px;overflow:hidden;margin:8px 0 10px}
+.repfeed .bar2 span{display:block;height:100%;background:#6C3FB5;border-radius:99px}
+.repfeed .fine{color:#585254;font-size:14px;margin-top:6px}
+.repfeed .act{margin-top:10px}
 </style>
 </head>
 <body>
@@ -269,6 +283,15 @@ button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);borde
         <button class="act go" id="pracCheck" type="button">صحّحي</button>
       </div>
       <div class="pracfeed hidden" id="pracFeed"></div>
+      <div class="rep" id="rep">
+        <div class="rep-lbl">كرري الجملة دي ورايا</div>
+        <div class="rep-s" id="repSentence" dir="ltr"></div>
+        <div class="rep-row">
+          <button class="act" id="repPlay" type="button"><span class="ic">🔊</span>اسماعي</button>
+          <button class="act mic" id="repRec" type="button"><span class="ic">🎤</span>سجلي</button>
+        </div>
+        <div class="repfeed hidden" id="repFeed"></div>
+      </div>
       <div class="own">
         <div class="own-lbl">جملة من عندك بالكلمة دي</div>
         <textarea id="ownInput" rows="2" placeholder="اكتبي جملة إنجليزي فيها الكلمة" dir="ltr" spellcheck="false"></textarea>
@@ -289,6 +312,6 @@ button.ghost{background:#fff;border:1px solid var(--hair);color:var(--ink);borde
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
