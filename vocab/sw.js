@@ -1,5 +1,5 @@
 /* Speak English — vocabulary page service worker */
-var VERSION = 'v2';
+var VERSION = 'v3';
 var CACHE = 'vocab-' + VERSION;
 var SHELL = [
   './',
