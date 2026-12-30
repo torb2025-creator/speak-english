@@ -536,13 +536,14 @@
         art: e.art || null, note: note, collection: col, cats: cats,
         favorite: false, learned: false, added: Date.now(), seen: 0
       };
+      if (!it.ar && !it.def) { it.pending = true; }
       state.items.push(it); save();
       $('wInput').value = ''; $('noteInput').value = ''; $('catInput').value = '';
       btn.disabled = false; btn.textContent = 'اعملي الكارت';
       showView('mine');
       renderList();
       openCard(it.id);
-      if (!it.ar && !it.def) toast('مش لاقية بيانات للكلمة دي. اكتبي الترجمة بنفسك من «تعديل».');
+      if (it.pending) toast('مفيش نت دلوقتي. الكلمة اتخزنت وهتجهّز لوحدها أول ما النت يرجع.');
     }).catch(function () {
       btn.disabled = false; btn.textContent = 'اعملي الكارت';
       toast('حصلت مشكلة. جرّبي تاني.');
@@ -956,15 +957,46 @@
     $('actLearned').onclick = function () { if (!cur) return; cur.learned = !cur.learned; save(); $('actLearned').setAttribute('aria-pressed', cur.learned ? 'true' : 'false'); toast(cur.learned ? 'تمام! اتعلمتها' : 'رجعت لقائمة اللي بتتعلميها'); };
   }
 
+  /* ---------------- offline queue ---------------- */
+  function processPending() {
+    var pend = state.items.filter(function (it) { return it.pending; });
+    if (!pend.length) return;
+    if (navigator.onLine === false) return;
+    var done = 0;
+    pend.forEach(function (it) {
+      enrich(it.w).then(function (e) {
+        if (!e || (!e.ar && !e.def)) return;
+        it.ar = e.ar || it.ar; it.def = e.def || it.def; it.pos = e.pos || it.pos;
+        it.ipa = e.ipa || it.ipa; it.guide = e.guide || it.guide;
+        it.ex = (e.ex && e.ex.length) ? e.ex : it.ex; it.syn = (e.syn && e.syn.length) ? e.syn : it.syn;
+        it.scene = e.scene || it.scene; it.art = e.art || it.art;
+        it.pending = false;
+        done++;
+        save(); renderList();
+      }).catch(function () {});
+    });
+    setTimeout(function () {
+      if (done) toast('الكلمات اللي ضفتيها من غير نت جهزت نفسها');
+    }, 2500);
+  }
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      if (reg && reg.update) reg.update();
+    }).catch(function () {});
+  }
+
   /* ---------------- boot ---------------- */
   function boot() {
+    registerSW();
+    window.addEventListener('online', function () { processPending(); });
     state = loadState();
     var fresh = !state;
     if (!state) state = { v: 2, items: [], collections: [{ id: 'mine', name: 'قاموسي' }], seeded: false };
     wire();
     renderFilters();
     renderList();
-    if (!fresh) drainInbox();
+    if (!fresh) { drainInbox(); setTimeout(processPending, 1500); }
     if (fresh || !state.seeded) {
       seed().then(function (ok) {
         if (ok) { renderFilters(); renderList(); }
