@@ -316,7 +316,7 @@
     if (!art) { el.style.backgroundImage = 'url("' + placeholderUrl(fallbackWord) + '")'; el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center'; return; }
     el.style.backgroundImage = 'url("' + placeholderUrl(fallbackWord) + '")';
     el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center';
-    sheetUrl(art[0]).then(function (url) {
+    sheetUrl(art[0] + 1).then(function (url) {
       if (!url) return;
       var i = art[1], col = i % ART_COLS, row = Math.floor(i / ART_COLS);
       el.style.backgroundImage = 'url("' + url + '")';
