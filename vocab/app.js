@@ -231,6 +231,10 @@
       out.col = dm.col || [];
       out.guide = guideFromIpa(out.ipa) || (dm.pron ? dm.pron.replace(/[0-9]/g, '').toLowerCase() : '');
       out.scene = 'a simple scene that shows the meaning of "' + word + '"' + (out.def ? ': ' + out.def : '');
+      for (var i = 0; i < out.syn.length; i++) {
+        var cand = findBundled(out.syn[i]);
+        if (cand && cand.art) { out.art = cand.art; out.scene = cand.scene || out.scene; break; }
+      }
       return out;
     });
   }
@@ -262,25 +266,44 @@
       el.style.backgroundPosition = (col * 100 / (ART_COLS - 1)) + '% ' + (row * 100 / (ART_ROWS - 1)) + '%';
     });
   }
+  function paintBlob(el, b) {
+    el.style.backgroundImage = 'url("' + URL.createObjectURL(b) + '")';
+    el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center';
+  }
   function generatedArt(item, el) {
     var key = 'gen:' + String(item.w).toLowerCase();
+    var note = $('artNote');
+    function say(msg) { if (note) { note.textContent = msg; note.classList.remove('hidden'); } }
+    function hideNote() { if (note) note.classList.add('hidden'); }
     idbGet(key).then(function (blob) {
-      if (blob) { el.style.backgroundImage = 'url("' + URL.createObjectURL(blob) + '")'; el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center'; return; }
+      if (blob) { paintBlob(el, blob); hideNote(); return; }
       var scene = item.scene || ('a simple scene that shows the meaning of "' + item.w + '"' + (item.def ? ': ' + item.def : ''));
       var url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(STYLE + scene) + '?width=384&height=384&nologo=true&seed=' + hash(String(item.w));
       el.classList.add('loading');
-      var note = $('artNote'); if (note) { note.classList.remove('hidden'); note.textContent = 'بترسم الصورة…'; }
-      timeoutFetch(url, 30000).then(function (r) {
-        if (!r.ok) throw new Error('gen');
-        return r.blob();
-      }).then(function (b) {
-        return idbPut(key, b).then(function () {
-          el.style.backgroundImage = 'url("' + URL.createObjectURL(b) + '")';
-          el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center';
-        });
-      }).catch(function () {
-        if (note) { note.classList.remove('hidden'); note.textContent = 'الصورة محتاجة نت. جرّبي تاني بعدين.'; }
-      }).then(function () { el.classList.remove('loading'); if (note && note.textContent === 'بترسم الصورة…') note.classList.add('hidden'); });
+      say('بترسم الصورة…');
+      (function attempt(n) {
+        timeoutFetch(url, 35000).then(function (r) {
+          if (r.status === 402 || r.status === 429) {
+            return r.text().then(function (t) {
+              var m = /Retry after (\d+)s/.exec(t);
+              var wait = m ? Math.min(parseInt(m[1], 10), 60) : 25;
+              if (n < 1) {
+                say('الصورة هتظهر لوحدها كمان ' + (wait + 1) + ' ثانية… سيبي الكارت مفتوح');
+                setTimeout(function () { attempt(n + 1); }, (wait + 1) * 1000);
+              } else {
+                say('الخدمة المجانية مشغولة دلوقتي. اقفلي الكارت وافتحيه تاني بعد شوية.');
+              }
+              throw new Error('limit');
+            });
+          }
+          if (!r.ok) throw new Error('gen');
+          return r.blob();
+        }).then(function (b) {
+          return idbPut(key, b).then(function () { paintBlob(el, b); hideNote(); });
+        }).catch(function () {
+          if (!note || note.classList.contains('hidden')) say('مفيش صورة للكلمة دي دلوقتي. جرّبي تاني بعدين.');
+        }).then(function () { el.classList.remove('loading'); });
+      })(0);
     });
   }
 
@@ -350,9 +373,16 @@
     Array.prototype.forEach.call(g.querySelectorAll('.thumb'), function (th) {
       var it = state.items.filter(function (x) { return x.id === th.getAttribute('data-art'); })[0];
       if (!it) return;
-      if (it.art) paintTile(th, it.art, it.w);
-      else if (it.ar || it.def) generatedArt(it, th);
-      else th.style.backgroundImage = 'url("' + placeholderUrl(it.w) + '")', th.style.backgroundSize = 'cover';
+      if (it.art) { paintTile(th, it.art, it.w); return; }
+      (function (el, w) {
+        el.style.backgroundImage = 'url("' + placeholderUrl(w) + '")';
+        el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center';
+        idbGet('gen:' + String(w).toLowerCase()).then(function (b) {
+          if (!b) return;
+          el.style.backgroundImage = 'url("' + URL.createObjectURL(b) + '")';
+          el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center';
+        });
+      })(th, it.w);
     });
   }
 
@@ -366,7 +396,7 @@
     $('cardPos').textContent = it.pos || '';
     $('cardPos').style.display = it.pos ? 'inline-block' : 'none';
     $('cardIpa').textContent = it.ipa || '';
-    $('cardGuide').textContent = it.guide ? 'نطق تقريبي: ' + it.guide : '';
+    $('cardGuide').textContent = (it.guide && /[aeiouy]/i.test(it.guide) && it.guide.length >= 3) ? 'نطق تقريبي: ' + it.guide : '';
     $('cardAr').textContent = it.ar || '…';
     $('cardDef').textContent = it.def || '—';
     $('secDef').classList.toggle('hidden', !it.def);
